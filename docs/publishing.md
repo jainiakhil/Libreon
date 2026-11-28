@@ -43,6 +43,51 @@ Research from 2026-11-28, read from each store's own documentation. Nothing was 
 - No AI policy was found.
 - Sources: <https://accrescent.app/docs/guide/getting-started/new-app.html>, <https://accrescent.app/docs/guide/appendix/requirements/>
 
+## Google Play
+
+**Possible.** The work is mostly paperwork plus a two-week testing period.
+
+- **Account:**
+  - One-time US$25.
+  - Verification of your legal name, address, email and phone, sometimes a government ID, and access to an Android device (about 3 business days). Individuals don't need a D-U-N-S number.
+- **Testing gate for new personal accounts:**
+  - At least 12 testers must stay opted in to a closed test for the 14 days before you apply for production.
+  - Google then usually answers within about 7 days.
+- **Build:**
+  - Play needs an Android App Bundle. One bundle with both ABIs fits easily: the base module limit is 500 MB, and Play splits it per ABI.
+  - Turn off the Gradle ABI `splits` block for `bundleRelease`, but keep it for the GitHub APKs.
+  - targetSdk 36 meets the current rule.
+  - **16 KB pages:** every native library in the 1.0.0 release has 16 KB-aligned LOAD segments (checked with `llvm-readelf`), and `zipalign -c -P 16` passes. Google blocks updates without this from 1 Feb 2027.
+- **Signing:**
+  - Choose "use an existing key" and upload the current release key (cert `27d30715…`) with Google's PEPK tool before the first open or production release. Then Play builds and GitHub APKs share one certificate, and people can update across both.
+  - Use a separate upload key for Play uploads.
+  - If Google generates the key instead, Play and GitHub installs can never update each other.
+- **Listing:**
+  - Data safety form (declare: nothing collected or shared).
+  - A privacy policy URL, which is required even when nothing is collected. It can live on libreon.pages.dev.
+  - Content rating, target audience (not children), "no ads", category Productivity.
+  - Icon 512×512, feature graphic 1024×500, 2–8 phone screenshots.
+- **Unclear: the Buy Me a Coffee link.**
+  - The Payments policy forbids leading users to payment methods other than Google Play billing, apart from listed exceptions such as tax-exempt donations. Tips are not mentioned.
+  - Safest: hide the link in the Play build, or ask Play support first.
+- **AI:** Play's AI policy is about AI content generated inside apps, not AI-written code.
+- **Android developer verification (2026–2027):**
+  - Apps installed on certified devices will need a registered developer identity, package name and signing key. This is enforced first in Brazil, Indonesia, Singapore and Thailand (from 30 Sep 2026), then worldwide in 2027.
+  - A Play Console account can also register the GitHub APKs (same package and key). Worth doing either way before 2027, so GitHub installs and updates keep working.
+- **Steps:**
+  1. Create the account and get verified.
+  2. Create the app.
+  3. Add a bundle build with an upload key.
+  4. Upload the app signing key with PEPK, then upload the bundle.
+  5. Fill in the forms and the listing.
+  6. Run the 14-day closed test with 12 or more testers.
+  7. Apply for production.
+  8. Register the key for the GitHub APKs.
+
+  Use one `versionCode` counter for Play and GitHub.
+- Sources: <https://support.google.com/googleplay/android-developer/answer/14151465>, <https://support.google.com/googleplay/android-developer/answer/9859372>, <https://support.google.com/googleplay/android-developer/answer/9842756>, <https://support.google.com/googleplay/android-developer/answer/9858738>, <https://developer.android.com/guide/practices/page-sizes>, <https://developer.android.com/developer-verification>
+- **Not verified:** the exact Play Console menu names for uploading an existing key, whether the donation link is allowed, and when API 37 becomes the required target.
+
 ## Realistic options now
 
 - **Obtainium**, pointed at GitHub Releases. It needs nothing from us.
