@@ -7,6 +7,8 @@
   <a href="https://github.com/jainiakhil/Libreon/releases/latest"><img src="https://img.shields.io/badge/Download-Latest%20APK-2ea44f?style=for-the-badge&logo=android&logoColor=white" alt="Download the latest APK"></a>
   <a href="https://libreon.pages.dev/"><img src="https://img.shields.io/badge/Website-libreon.pages.dev-fc4e2b?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Visit the Libreon website"></a>
   <br><sub>Under <b>Assets</b>, pick the <code>arm64-v8a</code> APK: it's the one for almost every phone. <a href="#install">Install help</a></sub>
+  <br><br><a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22:%22dev.libreon.app%22,%22url%22:%22https://github.com/jainiakhil/Libreon%22,%22author%22:%22jainiakhil%22,%22name%22:%22Libreon%22,%22additionalSettings%22:%22%7B%5C%22includePrereleases%5C%22:false,%5C%22autoApkFilterByArch%5C%22:true,%5C%22about%5C%22:%5C%22Private,%20fully%20offline%20office%20suite:%20Word,%20Excel,%20PowerPoint,%20PDF%20and%20text.%5C%22%7D%22%7D"><img src="site/assets/badge-obtainium.png" height="48" alt="Get it on Obtainium"></a>
+  <br><sub>Or let <a href="https://obtainium.imranr.dev/">Obtainium</a> install Libreon and keep it updated straight from these releases. The badge sets it up for your phone in one tap.</sub>
 </p>
 
 <p align="center"><i>Beta: expect rough edges, and please report them.</i></p>

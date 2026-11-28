@@ -228,6 +228,10 @@ section { padding: clamp(32px, 7vw, 88px) 0; }
 .hero__lede { font-size: clamp(1.05rem, 2.4vw, 1.25rem); max-width: 42ch; color: var(--muted); margin-bottom: 0; }
 .hero__lede strong { color: var(--text); }
 .hero__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 22px; }
+.obtainium { display: inline-block; border-radius: 12px; transition: transform .15s ease; }
+.obtainium img { display: block; height: 58px; width: auto; }
+.obtainium:hover { transform: translate(-2px, -2px); }
+.hero__fine { flex-basis: 100%; }
 .hero__fine { margin: 0; font-size: .9rem; color: var(--muted); line-height: 1.5; }
 
 /* Yaay fox: bounce, sparkles, confetti */
