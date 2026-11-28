@@ -73,6 +73,10 @@ class OfficeClient(context: Context) {
     private val _wordCount = MutableStateFlow<String?>(null)
     val wordCount: StateFlow<String?> = _wordCount.asStateFlow()
 
+    /** Word only: the page mostly on screen (from 1) and the page count. */
+    private val _page = MutableStateFlow<Pair<Int, Int>?>(null)
+    val page: StateFlow<Pair<Int, Int>?> = _page.asStateFlow()
+
     /** Match counts of [find] with `all` (0: no match). */
     private val _found = MutableSharedFlow<Int>(extraBufferCapacity = 4)
     val found: SharedFlow<Int> = _found.asSharedFlow()
@@ -225,6 +229,7 @@ class OfficeClient(context: Context) {
             P.OPEN_LINK -> msg.data.getString(P.KEY_MESSAGE)?.let { _linkRequests.tryEmit(it) }
             P.VIEW_TAP -> _viewTaps.tryEmit(Unit)
             P.WORD_COUNT -> _wordCount.value = msg.data.getString(P.KEY_MESSAGE)
+            P.PAGE -> _page.value = msg.arg1 to msg.data.getInt(P.KEY_PAGES)
             P.SELECTION -> selections[msg.arg1]?.complete(msg.peekData()?.getString(P.KEY_MESSAGE))
         }
     }

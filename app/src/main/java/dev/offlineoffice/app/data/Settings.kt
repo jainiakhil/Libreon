@@ -61,6 +61,7 @@ class Settings(context: Context) {
         const val KEY_THEME = "theme"
         const val KEY_TAB_BAR = "tabBar"
         const val KEY_LIGHT_TABS = "lightTabs"
-        const val KEY_OFFICE_TIP = "officeTipSeen"
+        // Renamed when the tip gained the long-press hint, so it shows once more.
+        const val KEY_OFFICE_TIP = "officeTipSeen2"
     }
 }

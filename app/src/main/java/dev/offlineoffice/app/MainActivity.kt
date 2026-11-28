@@ -2,6 +2,7 @@
 package dev.offlineoffice.app
 
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -12,6 +13,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
@@ -22,6 +24,7 @@ import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import dev.offlineoffice.app.data.Settings
 import dev.offlineoffice.app.doc.DocumentKind
+import dev.offlineoffice.app.doc.NewFile
 import dev.offlineoffice.app.tabs.OpenOrigin
 import dev.offlineoffice.app.tabs.SaveResult
 import dev.offlineoffice.app.ui.AppRoot
@@ -30,6 +33,17 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** The system's "save as" picker for one file: input is (MIME type, suggested name). */
+private class CreateTypedDocument : ActivityResultContract<Pair<String, String>, Uri?>() {
+    override fun createIntent(context: Context, input: Pair<String, String>) =
+        Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(input.first)
+            .putExtra(Intent.EXTRA_TITLE, input.second)
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? = intent?.takeIf { resultCode == android.app.Activity.RESULT_OK }?.data
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -44,6 +58,14 @@ class MainActivity : ComponentActivity() {
         val tabId = pendingSaveAs ?: return@registerForActivityResult
         pendingSaveAs = null
         if (uri != null) lifecycleScope.launch { reportSave(app.tabs.saveAs(tabId, uri)) }
+    }
+
+    /** A new file waiting for the user to pick where it goes (see [createNewFile]). */
+    private var pendingNewFile: NewFile? = null
+    private val createNewFile = registerForActivityResult(CreateTypedDocument()) { uri ->
+        val file = pendingNewFile ?: return@registerForActivityResult
+        pendingNewFile = null
+        if (uri != null) lifecycleScope.launch { writeAndOpen(uri, file) }
     }
 
     /** A PDF exported to the cache, waiting for the user to pick where it goes. */
@@ -67,6 +89,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // The activity may be recreated (e.g. a window resize) while the save picker is open.
         pendingSaveAs = savedInstanceState?.getString(KEY_PENDING_SAVE_AS)
+        pendingNewFile = savedInstanceState?.getStringArray(KEY_PENDING_NEW_FILE)?.let { NewFile(it[0], it[1], it[2].ifEmpty { null }) }
         setContent {
             val mode by app.settings.theme.collectAsState()
             val lightTabs by app.settings.lightTabs.collectAsState()
@@ -87,6 +110,7 @@ class MainActivity : ComponentActivity() {
                     tabs = app.tabs,
                     settings = app.settings,
                     onOpen = { openDocuments.launch(DocumentKind.pickerMimeTypes) },
+                    onNewFile = ::launchNewFile,
                     onSaveAs = ::launchSaveAs,
                     onShare = ::share,
                     onExportPdf = ::exportPdf,
@@ -105,11 +129,33 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         pendingSaveAs?.let { outState.putString(KEY_PENDING_SAVE_AS, it) }
+        pendingNewFile?.let { outState.putStringArray(KEY_PENDING_NEW_FILE, arrayOf(it.name, it.mimeType, it.templateAsset.orEmpty())) }
     }
 
     override fun onStop() {
         super.onStop()
         app.tabs.persistAll()
+    }
+
+    private fun launchNewFile(file: NewFile) {
+        pendingNewFile = file
+        createNewFile.launch(file.mimeType to file.name)
+    }
+
+    /** Writes the blank content of [file] (nothing for an empty file) to [uri], then opens it. */
+    private suspend fun writeAndOpen(uri: Uri, file: NewFile) {
+        val written = runCatching {
+            withContext(Dispatchers.IO) {
+                contentResolver.openOutputStream(uri, "wt")!!.use { out ->
+                    file.templateAsset?.let { asset -> assets.open(asset).use { it.copyTo(out) } }
+                }
+            }
+        }
+        if (written.isFailure) {
+            Toast.makeText(this, "Could not create ${file.name}", Toast.LENGTH_LONG).show()
+            return
+        }
+        open(uri, OpenOrigin.PICKER, file.mimeType)
     }
 
     private fun launchSaveAs(tabId: String, suggestedName: String) {
@@ -187,5 +233,6 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val KEY_PENDING_SAVE_AS = "pendingSaveAs"
+        const val KEY_PENDING_NEW_FILE = "pendingNewFile"
     }
 }

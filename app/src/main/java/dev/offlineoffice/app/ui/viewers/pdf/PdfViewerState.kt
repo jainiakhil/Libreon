@@ -334,6 +334,22 @@ class PdfViewerState(
         scope.launch { if (!session.commit(mark)) onMessage("Could not add that to the page") }
     }
 
+    /**
+     * Takes back the last change to the document. A field being typed in is dropped rather than
+     * written; text, a mark or a signature that was accepted comes back selected, ready to edit.
+     */
+    fun undo() {
+        editing?.committed = true
+        editing = null
+        choosing = null
+        selectedMark = null
+        scope.launch {
+            val undone = session.undo()
+            if (undone == null) onMessage("Could not undo")
+            else selectedMark = undone.restoredMark?.id
+        }
+    }
+
     /** The page occupying the middle of the viewport. */
     fun visiblePage(): Int {
         val middle = viewport.height / 2

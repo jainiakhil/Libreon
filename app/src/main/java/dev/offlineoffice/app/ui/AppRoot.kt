@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.ClearAll
 import androidx.compose.material.icons.outlined.Close
@@ -80,6 +81,7 @@ import dev.offlineoffice.app.R
 import dev.offlineoffice.app.data.Settings
 import dev.offlineoffice.app.data.TabEntity
 import dev.offlineoffice.app.doc.DocumentKind
+import dev.offlineoffice.app.doc.NewFile
 import dev.offlineoffice.app.session.DocumentTools
 import dev.offlineoffice.app.session.SaveAdvice
 import dev.offlineoffice.app.tabs.SaveResult
@@ -95,6 +97,7 @@ fun AppRoot(
     tabs: TabManager,
     settings: Settings,
     onOpen: () -> Unit,
+    onNewFile: (NewFile) -> Unit,
     onSaveAs: (tabId: String, suggestedName: String) -> Unit,
     onShare: (tabId: String, displayName: String, asPdf: Boolean) -> Unit,
     onExportPdf: (tabId: String, displayName: String) -> Unit,
@@ -112,6 +115,7 @@ fun AppRoot(
 
     var showHome by remember { mutableStateOf(false) }
     var showSwitcher by remember { mutableStateOf(false) }
+    var showNewFile by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var confirmCloseAll by remember { mutableStateOf(false) }
@@ -205,6 +209,7 @@ fun AppRoot(
                         OverflowMenu(
                             hasActive = active != null,
                             onOpen = onOpen,
+                            onNew = { showNewFile = true },
                             onSaveAs = { active?.let { onSaveAs(it.id, it.displayName) } },
                             onClose = { active?.let(::requestClose) },
                             onWordCount = { active?.let { tab -> tools(tab)?.let { wordCount = WordCountRequest(tab.displayName, it) } } },
@@ -242,7 +247,7 @@ fun AppRoot(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).imePadding()) {
             if (active == null) {
-                HomeScreen(tabs = tabs, onOpen = onOpen, onSelectTab = ::select, onMessage = onMessage)
+                HomeScreen(tabs = tabs, onOpen = onOpen, onNew = { showNewFile = true }, onSelectTab = ::select, onMessage = onMessage)
             } else {
                 Column(Modifier.fillMaxSize()) {
                     if (active.id in restored) {
@@ -283,6 +288,9 @@ fun AppRoot(
                 IconButton(onClick = { fullScreen = false }) { Icon(Icons.Outlined.FullscreenExit, "Exit full screen") }
             }
         }
+    }
+    if (showNewFile) {
+        NewFileSheet(onCreate = { showNewFile = false; onNewFile(it) }, onDismiss = { showNewFile = false })
     }
     if (showSwitcher) {
         TabSwitcherSheet(
@@ -396,6 +404,7 @@ private fun TabCountChip(count: Int, onClick: () -> Unit) {
 private fun OverflowMenu(
     hasActive: Boolean,
     onOpen: () -> Unit,
+    onNew: () -> Unit,
     onSaveAs: () -> Unit,
     onClose: () -> Unit,
     onWordCount: () -> Unit,
@@ -421,6 +430,11 @@ private fun OverflowMenu(
                 text = { Text("Open…") },
                 leadingIcon = { Icon(Icons.Outlined.FolderOpen, null) },
                 onClick = { expanded = false; onOpen() },
+            )
+            DropdownMenuItem(
+                text = { Text("New file…") },
+                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.NoteAdd, null) },
+                onClick = { expanded = false; onNew() },
             )
             if (hasActive) {
                 DropdownMenuItem(

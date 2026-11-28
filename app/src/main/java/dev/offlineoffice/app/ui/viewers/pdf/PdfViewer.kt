@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.BorderColor
 import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.Circle
@@ -330,6 +331,11 @@ private fun PdfToolbar(state: PdfViewerState, onThumbnails: () -> Unit, onSign: 
                 Icon(Icons.Outlined.Draw, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("Sign")
+            }
+            // Next to Fill and Sign, so it is on screen when the toolbar is scrolled to them.
+            val canUndo by state.session.canUndo.collectAsState()
+            IconButton(onClick = state::undo, enabled = canUndo) {
+                Icon(Icons.AutoMirrored.Outlined.Undo, "Undo")
             }
         }
     }

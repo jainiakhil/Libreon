@@ -3,6 +3,7 @@ package dev.offlineoffice.app.session
 
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import android.util.LruCache
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +66,13 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
     private val _revision = MutableStateFlow(0)
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
+    /** Copies of the document before each recent edit, newest last (see [undo]). */
+    private val undoSteps = ArrayDeque<UndoStep>()
+    private val _canUndo = MutableStateFlow(false)
+    val canUndo: StateFlow<Boolean> = _canUndo.asStateFlow()
+    private var undoDir: File? = null
+    private var password: String? = null
+
     /** Placed but not yet committed marks (survive the viewer leaving composition). */
     private val _marks = MutableStateFlow<List<PdfMark>>(emptyList())
     val marks: StateFlow<List<PdfMark>> = _marks.asStateFlow()
@@ -101,6 +109,7 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
     }
 
     override suspend fun load(file: File, viewState: String?) = withContext(thread) {
+        undoDir = File(file.parentFile, ".pdf-undo-$tabId").apply { deleteRecursively() }
         val snapshot = File(file.parentFile, ".pdf-open-${System.nanoTime()}.pdf")
         file.copyTo(snapshot, overwrite = true)
         incrementalSafe = PdfXref.endsWithClassicXref(snapshot)
@@ -129,6 +138,7 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
         val snapshot = lockedSnapshot ?: return@withContext true
         try {
             openSnapshot(snapshot, password)
+            this@PdfSession.password = password
             lockedSnapshot = null
             _locked.value = false
             true
@@ -255,7 +265,7 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
 
     /** A page-structure edit: the page list is reread, pending marks go and the next save is full. */
     private suspend fun editPages(block: (PdfDocument) -> Boolean): Boolean {
-        val ok = edit(block)
+        val ok = edit(block = block)
         if (ok) {
             withContext(thread) { document?.let { doc -> pageSizes = (0 until doc.pageCount).map(doc::pageSize) } }
             contentEdited = true
@@ -315,7 +325,7 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
 
     /** Writes [mark] into the document and drops it from the pending list. */
     suspend fun commit(mark: PdfMark): Boolean {
-        val ok = edit { doc ->
+        val ok = edit(undoRestores = mark) { doc ->
             when (mark) {
                 is PdfMark.Text -> doc.insertText(
                     mark.page, mark.text, mark.rect.left, MarkGeometry.baselineFor(mark.rect),
@@ -335,17 +345,105 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
         return ok
     }
 
-    private suspend fun edit(block: (PdfDocument) -> Boolean): Boolean {
-        val ok = withContext(thread) { document?.let(block) ?: false }
+    /**
+     * Runs [block] on the document. A copy of the document from just before is kept, so [undo]
+     * can go back; [undoRestores] is a placed mark that undoing this edit puts back, still editable.
+     */
+    private suspend fun edit(undoRestores: PdfMark? = null, block: (PdfDocument) -> Boolean): Boolean {
+        val ok = withContext(thread) {
+            val doc = document ?: return@withContext false
+            val step = keepUndoCopy(doc, undoRestores)
+            val done = try {
+                block(doc)
+            } catch (e: Exception) {
+                step?.file?.delete()
+                throw e
+            }
+            if (done && step != null) pushUndo(step) else step?.file?.delete()
+            done
+        }
         if (ok) {
-            fieldCache.clear()
-            textCache.clear()
-            highlightCache.clear()
-            renderCache.evictAll()
-            _revision.update { it + 1 }
+            documentChanged()
             _dirty.value = true
         }
         return ok
+    }
+
+    private fun documentChanged() {
+        fieldCache.clear()
+        textCache.clear()
+        highlightCache.clear()
+        renderCache.evictAll()
+        _revision.update { it + 1 }
+    }
+
+    // --- undo ---
+
+    private class UndoStep(val file: File, val signed: Boolean, val restoreMark: PdfMark?)
+
+    /** Saves a full copy of [doc] as it is now; null if that fails (the edit still goes ahead). */
+    private fun keepUndoCopy(doc: PdfDocument, restoreMark: PdfMark?): UndoStep? {
+        val dir = undoDir ?: return null
+        return try {
+            dir.mkdirs()
+            val copy = File(dir, "${System.nanoTime()}.pdf")
+            doc.saveTo(copy, incremental = false)
+            UndoStep(copy, _signed.value, restoreMark)
+        } catch (e: Exception) {
+            Log.w(TAG, "no undo copy for this edit", e)
+            null
+        }
+    }
+
+    private fun pushUndo(step: UndoStep) = synchronized(undoSteps) {
+        undoSteps.addLast(step)
+        // Keep the newest steps within a count and a disk budget (big scans get fewer steps).
+        while (undoSteps.size > 1 && (undoSteps.size > MAX_UNDO_STEPS || undoSteps.sumOf { it.file.length() } > UNDO_BUDGET_BYTES)) {
+            undoSteps.removeFirst().file.delete()
+        }
+        _canUndo.value = true
+    }
+
+    /**
+     * Takes back the last edit (filled field, placed text, mark or signature, annotation or page
+     * change) by reopening the copy kept before it. A placed mark comes back still editable.
+     */
+    suspend fun undo(): Undone? {
+        val step = withContext(thread) {
+            val step = synchronized(undoSteps) { undoSteps.removeLastOrNull().also { _canUndo.value = undoSteps.isNotEmpty() } }
+                ?: return@withContext null
+            try {
+                val restored = ParcelFileDescriptor.open(step.file, ParcelFileDescriptor.MODE_READ_ONLY).use { PdfDocument.open(it, password) }
+                document?.close()
+                document = restored
+                pageSizes = (0 until restored.pageCount).map(restored::pageSize)
+                formType = restored.formType
+                // The document is no longer the loaded bytes plus edits, so the next save is full.
+                contentEdited = true
+                step
+            } catch (e: Exception) {
+                Log.w(TAG, "undo failed", e)
+                null
+            } finally {
+                step.file.delete() // PDFium keeps its own descriptor.
+            }
+        } ?: return null
+        documentChanged()
+        currentPage = currentPage.coerceIn(0, (pageSizes.size - 1).coerceAtLeast(0))
+        // Still counts as changed: the tab keeps its recovery copy until the next save.
+        _dirty.value = true
+        _signed.value = step.signed
+        val mark = step.restoreMark?.takeIf { it.page in pageSizes.indices }?.also(::putMark)
+        return Undone(mark)
+    }
+
+    /** What [undo] brought back: a placed mark that is editable again, if any. */
+    class Undone(val restoredMark: PdfMark?)
+
+    private fun dropUndo() = synchronized(undoSteps) {
+        undoSteps.forEach { it.file.delete() }
+        undoSteps.clear()
+        _canUndo.value = false
     }
 
     // --- DocumentSession ---
@@ -386,6 +484,8 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
             lockedSnapshot?.delete()
             lockedSnapshot = null
             renderCache.evictAll()
+            dropUndo()
+            undoDir?.deleteRecursively()
         }
         executor.shutdown()
     }
@@ -394,5 +494,8 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
         /** Hard bounds on the zoom (1 = page width fits the screen); the viewer narrows them. */
         const val MIN_ZOOM = 0.2f
         const val MAX_ZOOM = 100f
+        private const val TAG = "PdfSession"
+        private const val MAX_UNDO_STEPS = 30
+        private const val UNDO_BUDGET_BYTES = 300L * 1024 * 1024
     }
 }

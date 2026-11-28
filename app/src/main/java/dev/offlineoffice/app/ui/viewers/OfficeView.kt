@@ -63,6 +63,7 @@ fun OfficeView(session: OfficeSession, onSave: () -> Unit, onReload: () -> Unit)
     val document = session.document
     val state by document.state.collectAsState()
     val wordCount by document.wordCount.collectAsState()
+    val page by document.page.collectAsState()
     val currentOnSave by rememberUpdatedState(onSave)
     LaunchedEffect(document) { document.saveRequests.collect { currentOnSave() } }
     val context = LocalContext.current
@@ -98,7 +99,7 @@ fun OfficeView(session: OfficeSession, onSave: () -> Unit, onReload: () -> Unit)
             Surface(color = MaterialTheme.colorScheme.tertiaryContainer) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Tip: tap the pencil button to edit. Double-tap a word (or long-press it while reading) to select it, then drag the handles.",
+                        "Tip: tap the pencil button to edit. Double-tap a word (or long-press it while reading) to select it, then drag the handles. Long-press any toolbar button to see what it does.",
                         Modifier.weight(1f).padding(vertical = 8.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -157,10 +158,11 @@ fun OfficeView(session: OfficeSession, onSave: () -> Unit, onReload: () -> Unit)
                 OfficeClient.State.Ready -> Unit
             }
         }
-        // Writer reports a live count (and the selection's) as the user types and selects.
-        // (Zoom buttons are in the page's own toolbar.)
+        // Writer reports a live count (and the selection's) as the user types and selects; the
+        // page is the one filling most of the screen. (Zoom buttons are in the page's own toolbar.)
         if (session.kind == DocumentKind.WORD && state == OfficeClient.State.Ready && !LocalFullScreen.current) {
-            wordCount?.let { line ->
+            val pageLine = page?.let { (current, count) -> "Page $current of $count" }
+            listOfNotNull(pageLine, wordCount).takeIf { it.isNotEmpty() }?.joinToString("  ·  ")?.let { line ->
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                     Text(
                         line,

@@ -47,6 +47,8 @@ internal object OfficeProtocol {
     const val OPEN_LINK = 111
     /** The user tapped the page while an editable document is in reading mode. */
     const val VIEW_TAP = 112
+    /** arg1: the page mostly on screen (from 1); data: [KEY_PAGES], the page count. Word only. */
+    const val PAGE = 113
 
     const val FIND_BACKWARD = 1
     const val FIND_ALL = 2
@@ -63,4 +65,5 @@ internal object OfficeProtocol {
     const val KEY_KEYBOARD = "keyboard"
     const val KEY_SURFACE = "surface"
     const val KEY_MESSAGE = "message"
+    const val KEY_PAGES = "pages"
 }

@@ -32,14 +32,15 @@ I got tired of that. Every popular Android office app seemed to want my money ev
 - OpenDocument (`.odt` `.ods` `.odp`, plus flat `.fodt` `.fods` `.fodp`) and `.rtf`.
 - Apple **Pages, Numbers and Keynote** files open read-only.
 - Documents open for reading, so a stray tap can't change them: tap the pencil button at the bottom right of the page to start editing.
-- Find in document (with match counts), zoom buttons and zoom levels (fit width, 50%–400%), and a live word count for Word documents.
+- Find in document (with match counts), zoom buttons and zoom levels (fit width, 50%–400%), and a live page number and word count for Word documents.
+- **Long-press any toolbar button** to see what it does.
 - **Export or share as PDF**, ready for printing (Android's share sheet includes Print).
 - Copy and paste with other apps.
 - Tap a link to open it in your browser or mail app.
 
 **PDF**
 - Smooth viewing with pinch zoom (up to 1600%, or zoomed out to see several pages), preset zoom levels, thumbnails and search.
-- Fill PDF forms, add text, check marks and crosses to flat forms, and **sign** with saved signatures.
+- Fill PDF forms, add text, check marks and crosses to flat forms, and **sign** with saved signatures. **Undo** takes back the last change, one step at a time; accepted text or a signature comes back ready to move or edit.
 - **Highlight, underline or strike out text** by long-pressing and dragging, and **annotate** with freehand drawing, rectangles, ellipses and sticky notes. These are standard PDF annotations, so other PDF apps see them too.
 - **Page tools:** rotate, move, delete and extract pages, or insert the pages of another PDF.
 - Tap links to open them in your browser or mail app, or to jump to another page of the document.
@@ -51,6 +52,7 @@ I got tired of that. Every popular Android office app seemed to want my money ev
 - Find and replace, go to line, and a word count in the status line.
 
 **Everywhere**
+- **New files:** create a blank Word, Excel or PowerPoint file (or OpenDocument, RTF, text, Markdown or CSV), or an empty file with any name.
 - **Tabs:** keep lots of documents open at once.
 - **Your unsaved work survives anything.** Libreon keeps a private recovery copy of every document you're editing, updated a couple of seconds after you stop typing. If the app is closed, crashes or the phone restarts, all your tabs come back with every unsaved change, and you save when you're ready. The recovery copies stay on your phone, inside the app.
 - **Search** your open, recent and recently closed files by name.

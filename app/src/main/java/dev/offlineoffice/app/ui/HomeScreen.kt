@@ -19,11 +19,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -55,7 +57,7 @@ import kotlinx.coroutines.launch
 
 /** Landing screen: open a file, jump back into open tabs, recents and recently closed. */
 @Composable
-fun HomeScreen(tabs: TabManager, onOpen: () -> Unit, onSelectTab: (String) -> Unit, onMessage: (String) -> Unit) {
+fun HomeScreen(tabs: TabManager, onOpen: () -> Unit, onNew: () -> Unit, onSelectTab: (String) -> Unit, onMessage: (String) -> Unit) {
     val open by tabs.tabs.collectAsState()
     val recents by tabs.recents.collectAsState(emptyList())
     val closed by tabs.closedTabs.collectAsState(emptyList())
@@ -85,10 +87,14 @@ fun HomeScreen(tabs: TabManager, onOpen: () -> Unit, onSelectTab: (String) -> Un
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
                 Button(onClick = onOpen) {
                     Icon(Icons.Outlined.FolderOpen, null)
                     Text("  Open a document")
+                }
+                OutlinedButton(onClick = onNew) {
+                    Icon(Icons.AutoMirrored.Outlined.NoteAdd, null)
+                    Text("  New")
                 }
             }
         }

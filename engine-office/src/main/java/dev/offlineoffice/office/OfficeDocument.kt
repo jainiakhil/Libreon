@@ -74,6 +74,10 @@ internal class OfficeDocument(private val context: Context, val file: File) {
     private val _wordCount = MutableStateFlow<String?>(null)
     val wordCount: StateFlow<String?> = _wordCount.asStateFlow()
 
+    /** Word only: the page mostly on screen (from 1) and the page count, reported by [PAGE_JS]. */
+    private val _page = MutableStateFlow<Pair<Int, Int>?>(null)
+    val page: StateFlow<Pair<Int, Int>?> = _page.asStateFlow()
+
     /** Match counts of find-all searches (0 when nothing matched). */
     private val _searchResults = MutableSharedFlow<Int>(extraBufferCapacity = 4)
     val searchResults: SharedFlow<Int> = _searchResults.asSharedFlow()
@@ -200,6 +204,8 @@ internal class OfficeDocument(private val context: Context, val file: File) {
             webView.post {
                 webView.evaluateJavascript(OPEN_LINKS_JS, null)
                 webView.evaluateJavascript(VIEW_TAPS_JS, null)
+                webView.evaluateJavascript(PAGE_JS, null)
+                webView.evaluateJavascript(BUTTON_TIPS_JS, null)
                 // The value may have changed while the page loaded.
                 webView.evaluateJavascript("if (window.keyboard) window.keyboard.hardwareKeyboardAttached = ${bridge.hardwareKeyboard};", null)
             }
@@ -355,6 +361,11 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                 if (LINK_SCHEMES.any { url.startsWith(it, ignoreCase = true) }) _linkRequests.tryEmit(url)
                 return false
             }
+            PAGE -> {
+                val numbers = message.substringAfter(' ', "").trim().split(' ').mapNotNull { it.toIntOrNull() }
+                if (numbers.size == 2 && numbers[1] > 0) _page.value = numbers[0].coerceIn(1, numbers[1]) to numbers[1]
+                return false
+            }
             "EDITMODE" -> editing = message.substringAfter(' ', "").trim() == "on"
             VIEW_TAP -> {
                 // Give a tap on the pencil button time to switch to edit mode first.
@@ -399,6 +410,198 @@ internal class OfficeDocument(private val context: Context, val file: File) {
         /** Front-end message (made up by [VIEW_TAPS_JS]): a tap on the page itself. */
         const val VIEW_TAP = "LIBREON_VIEWTAP"
         const val VIEW_TAP_SETTLE_MS = 700L
+
+        /**
+         * Long-pressing a toolbar button shows what it does in a small label next to it, without
+         * pressing it. The names come from the page's own hover tooltips, tidied up (no keyboard
+         * shortcuts, plain words), with our own for buttons that have none or an unclear one.
+         */
+        val BUTTON_TIPS_JS = """
+            (function () {
+              if (window.__libreonTips) return;
+              window.__libreonTips = true;
+              const NAMES = {
+                'toolbar-mobile-back': 'Done: back to reading',
+                'mobile_wizard': 'Format: text, paragraph and styles',
+                'insertion_mobile_wizard': 'Insert: picture, table, shape, link and more',
+                'comment_wizard': 'Comments',
+                'main-menu-btn': 'Menu: document, edit, view and more',
+                'showsearchbar': 'Search',
+                'fontcolor': 'Text colour',
+                'setborderstyle': 'Borders',
+                'aligntext': 'Align text',
+                'aligntable': 'Align text',
+                'defaultnumbering': 'Numbered list',
+                'defaultbullet': 'Bulleted list',
+                'incrementindent': 'Increase indent',
+                'decrementindent': 'Decrease indent',
+                'insertrowsbefore': 'Insert row above',
+                'insertrowsafter': 'Insert row below',
+                'insertcolumnsbefore': 'Insert column before',
+                'insertcolumnsafter': 'Insert column after',
+                'deleterows': 'Delete row',
+                'deletecolumns': 'Delete column',
+                'togglemergecells': 'Merge or split cells',
+                'mergecells': 'Merge cells',
+                'wrapmenu': 'Text wrap around the object',
+                'aligncenter': 'Centre',
+                'arrangemenu': 'Bring forward or send back',
+                'flipvertical': 'Flip vertically',
+                'fliphorizontal': 'Flip horizontally',
+                'crop': 'Crop',
+                'numberformatcurrency': 'Currency format',
+                'numberformatpercent': 'Percent format',
+                'numberformatdecimal': 'Number format',
+                'numberformatdate': 'Date format',
+                'wraptext': 'Wrap text in the cell',
+                'autosum': 'Sum',
+                'insertgraphic': 'Insert picture',
+                'inserttable': 'Insert table',
+                'insertpage': 'New slide',
+                'duplicatepage': 'Duplicate slide',
+                'deletepage': 'Delete slide',
+                'presentation': 'Start the slide show',
+                'transformdialog': 'Position and size',
+                'functiondialog': 'Insert a function',
+                'sheetlist': 'List of sheets',
+                'fullscreen-presentation-toolbar-mobile': 'Start the slide show',
+                'fullscreen': 'Start the slide show',
+              };
+              // By the page's own wording, where one button means different things in Word,
+              // Excel and PowerPoint (or its wording is unclear).
+              const BY_TEXT = {
+                'Character Highlighting Color': 'Highlight colour',
+                'Background Color': 'Cell colour',
+                'Merge and center or unmerge cells depending on the current toggle state': 'Merge or unmerge cells',
+                'Conditional': 'Conditional formatting',
+                'Number format standard': 'General number format',
+                'Add Decimal Place': 'More decimal places',
+                'Delete Decimal Place': 'Fewer decimal places',
+                'New Page': 'New slide',
+                'Duplicate Page': 'Duplicate slide',
+                'Delete Page': 'Delete slide',
+              };
+              const key = (id) => (id || '').replace(/-button$/, '').replace(/[-_]?(text)?\d*$/, '');
+              const tidy = (text) => {
+                text = (text || '').replace(/\s*\((Ctrl|Alt|Shift|Cmd)[^)]*\)/g, '').trim();
+                // Command names like "InsertRowsBefore" become words.
+                if (/^[A-Z][a-z]+([A-Z][a-z]+)+$/.test(text)) {
+                  text = text.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (c) => c.toUpperCase());
+                }
+                // Title Case ("Sort Ascending") becomes sentence case, like the rest.
+                if (/^[A-Z][a-z]+( [A-Z][a-z]+)+$/.test(text)) {
+                  text = text.charAt(0) + text.slice(1).toLowerCase();
+                }
+                return text;
+              };
+              const BUTTON = '[data-cooltip], button[aria-label], button[title], #main-menu-btn, #toolbar-mobile-back';
+              const describe = (el) => {
+                const box = el.closest('[data-cooltip]') || el;
+                const own = tidy((box.dataset && box.dataset.cooltip) || el.getAttribute('aria-label') || el.getAttribute('title'));
+                if (BY_TEXT[own]) return BY_TEXT[own];
+                for (const id of [box.id, el.id]) {
+                  if (NAMES[id]) return NAMES[id];
+                  if (NAMES[key(id)]) return NAMES[key(id)];
+                }
+                return own;
+              };
+              const inToolbar = (el) => !!(el && el.closest && el.closest(BUTTON) && !el.closest('#document-container, .jsdialog-window, #mobile-wizard-content, [id^=preview-img-part]'));
+
+              const tip = document.createElement('div');
+              tip.id = 'libreon-tip';
+              tip.setAttribute('role', 'status');
+              tip.style.cssText = 'position:fixed;z-index:100000;max-width:70vw;padding:6px 10px;border-radius:8px;' +
+                'background:rgba(32,33,36,.94);color:#fff;font:500 14px/1.3 sans-serif;pointer-events:none;' +
+                'box-shadow:0 2px 8px rgba(0,0,0,.3);display:none';
+              document.body.appendChild(tip);
+              let hideTimer = 0;
+              const show = (el, text) => {
+                tip.textContent = text;
+                tip.style.display = 'block';
+                const r = el.getBoundingClientRect();
+                const w = tip.offsetWidth, h = tip.offsetHeight;
+                const left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2));
+                // Below buttons in the top half of the screen, above those in the bottom half.
+                const top = r.top < innerHeight / 2 ? r.bottom + 8 : r.top - h - 8;
+                tip.style.left = left + 'px';
+                tip.style.top = Math.max(6, top) + 'px';
+                clearTimeout(hideTimer);
+              };
+              const hideSoon = () => { clearTimeout(hideTimer); hideTimer = setTimeout(() => { tip.style.display = 'none'; }, 1800); };
+
+              let press = null, shown = false, swallowUntil = 0;
+              const block = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+              document.addEventListener('pointerdown', (e) => {
+                if (Date.now() < swallowUntil) { block(e); return; }
+                if (!e.isPrimary || !inToolbar(e.target)) return;
+                const el = e.target.closest(BUTTON);
+                const text = describe(el);
+                if (!text) return;
+                const p = { x: e.clientX, y: e.clientY };
+                p.timer = setTimeout(() => { shown = true; show(el, text); }, 450);
+                press = p;
+              }, true);
+              document.addEventListener('pointermove', (e) => {
+                if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 12) { clearTimeout(press.timer); press = null; }
+              }, true);
+              const release = () => {
+                if (press) clearTimeout(press.timer);
+                press = null;
+                if (!shown) return false;
+                shown = false;
+                // The press only asked what the button does, so the button is not pressed. (While
+                // reading, the app turns a long-press into a double-tap; that is swallowed too.)
+                swallowUntil = Date.now() + 700;
+                hideSoon();
+                return true;
+              };
+              const swallowing = () => shown || Date.now() < swallowUntil;
+              document.addEventListener('pointerup', (e) => { if (release() || swallowing()) block(e); }, true);
+              document.addEventListener('pointercancel', release, true);
+              for (const type of ['click', 'mousedown', 'mouseup', 'touchstart', 'touchend']) {
+                document.addEventListener(type, (e) => { if (swallowing()) block(e); }, true);
+              }
+              document.addEventListener('contextmenu', (e) => { if (inToolbar(e.target)) e.preventDefault(); }, true);
+            })();
+        """.trimIndent()
+
+        /** Front-end message (made up by [PAGE_JS]): "LIBREON_PAGE <page> <count>". */
+        const val PAGE = "LIBREON_PAGE"
+
+        /**
+         * Word documents: reports the page that fills most of the screen, and the page count,
+         * whenever either changes. (The engine's own page number follows the cursor, not scrolling.)
+         * Page and view rectangles are in twips: [x, y, width, height].
+         */
+        val PAGE_JS = """
+            (function () {
+              if (window.__libreonPage) return;
+              window.__libreonPage = true;
+              let last = '';
+              setInterval(function () {
+                try {
+                  const layer = app.map && app.map._docLayer;
+                  if (!layer || layer._docType !== 'text') return;
+                  const pages = app.file && app.file.writer && app.file.writer.pageRectangleList;
+                  const viewed = app.activeDocument && app.activeDocument.activeLayout && app.activeDocument.activeLayout.viewedRectangle;
+                  if (!pages || !pages.length || !viewed) return;
+                  const v = viewed.toArray ? viewed.toArray() : viewed;
+                  const top = v[1], bottom = v[1] + v[3];
+                  let best = 0, bestSeen = -Infinity;
+                  for (let i = 0; i < pages.length; i++) {
+                    const p = pages[i];
+                    const seen = Math.min(bottom, p[1] + p[3]) - Math.max(top, p[1]);
+                    if (seen > bestSeen) { bestSeen = seen; best = i; }
+                  }
+                  const now = (best + 1) + ' ' + pages.length;
+                  if (now !== last) {
+                    last = now;
+                    window.COOLMessageHandler.postMobileMessage('$PAGE ' + now);
+                  }
+                } catch (e) {}
+              }, 400);
+            })();
+        """.trimIndent()
 
         /**
          * Reports short, still taps on the document (not its toolbars or buttons), so the app

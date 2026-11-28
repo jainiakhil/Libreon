@@ -77,6 +77,11 @@ class OfficeService : Service() {
         scope.launch { doc.searchResults.collect { send(P.FOUND, arg1 = it) } }
         scope.launch { doc.wordCount.collect { if (it != null) send(P.WORD_COUNT, data = messageBundle(it)) } }
         scope.launch {
+            doc.page.collect { page ->
+                if (page != null) send(P.PAGE, arg1 = page.first, data = Bundle().apply { putInt(P.KEY_PAGES, page.second) })
+            }
+        }
+        scope.launch {
             try {
                 doc.open(darkTheme = data.getBoolean(P.KEY_DARK), readOnly = data.getBoolean(P.KEY_READ_ONLY))
             } catch (e: Exception) {
