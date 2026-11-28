@@ -124,6 +124,9 @@ section { padding: clamp(64px, 10vw, 120px) 0; }
 .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--shadow); }
 .btn--big { font-size: 1.2rem; padding: 18px 26px; border-radius: 20px; }
 .btn--small { padding: 9px 14px; font-size: .92rem; border-radius: 12px; box-shadow: 3px 3px 0 var(--shadow); }
+/* Second choice next to the main button: same shape, quieter colours */
+.btn--alt { color: var(--text); background: var(--surface); border-color: var(--line); }
+.btn__logo { width: 1.45em; height: 1.45em; fill: #7b4dd6; }
 .btn__icon { width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Top bar ---------- */
@@ -228,9 +231,6 @@ section { padding: clamp(32px, 7vw, 88px) 0; }
 .hero__lede { font-size: clamp(1.05rem, 2.4vw, 1.25rem); max-width: 42ch; color: var(--muted); margin-bottom: 0; }
 .hero__lede strong { color: var(--text); }
 .hero__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 22px; }
-.obtainium { display: inline-block; border-radius: 12px; transition: transform .15s ease; }
-.obtainium img { display: block; height: 58px; width: auto; }
-.obtainium:hover { transform: translate(-2px, -2px); }
 .hero__fine { flex-basis: 100%; }
 .hero__fine { margin: 0; font-size: .9rem; color: var(--muted); line-height: 1.5; }
 
