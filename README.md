@@ -11,8 +11,6 @@
   <br><sub>Or let <a href="https://obtainium.imranr.dev/">Obtainium</a> install Libreon and keep it updated from these releases; the badge sets it up for your phone in one tap.</sub>
 </p>
 
-<p align="center"><i>Beta: expect rough edges, and please report them.</i></p>
-
 ---
 
 ## Why this exists
@@ -108,7 +106,7 @@ More detail: [architecture](docs/architecture.md) and [milestones and test resul
 
 ## Status
 
-This is a **beta**. It has been tested on a **Samsung Galaxy S24 Ultra** (Android 17, One UI 9), the Android emulator (including Android 12) and BlueStacks. More real-phone testing is ongoing, and [bug reports](../../issues/new?template=bug_report.yml) are very welcome. Known gaps:
+**Libreon 1.0 is the first stable release.** It has been tested on a **Samsung Galaxy S24 Ultra** (Android 17, One UI 9), the Android emulator (including Android 12) and BlueStacks. [Bug reports](../../issues/new?template=bug_report.yml) are always welcome. What it can't do yet:
 - Office documents export to PDF only (other formats aren't offered yet). Printing goes through Share as PDF.
 - Scanned PDFs have no text recognition (OCR) yet, and the existing text of a PDF can't be edited.
 - Apple iWork files are view-only.

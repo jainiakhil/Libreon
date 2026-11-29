@@ -39,7 +39,7 @@ body:
     attributes:
       label: Libreon version
       description: Libreon → ⋮ → Settings → About
-      placeholder: "0.9.0-beta.4"
+      placeholder: "1.0.0"
     validations:
       required: true
   - type: input

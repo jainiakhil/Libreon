@@ -108,7 +108,7 @@ section { padding: clamp(64px, 10vw, 120px) 0; }
 .eyebrow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-weight: 700; font-size: .95rem; color: var(--muted); margin-bottom: 14px; }
 .eyebrow--accent { color: var(--accent-text); text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; }
 .chip { display: inline-block; font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; padding: 3px 10px; border-radius: 99px; border: 2px solid var(--line); }
-.chip--beta { background: var(--tile-orange); color: var(--ink); border-color: var(--ink); }
+.chip--new { background: var(--tile-orange); color: var(--ink); border-color: var(--ink); }
 
 /* ---------- Buttons ---------- */
 .btn {
