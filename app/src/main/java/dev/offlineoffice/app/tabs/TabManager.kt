@@ -19,8 +19,10 @@ import dev.offlineoffice.app.session.SessionBudget
 import dev.offlineoffice.app.session.TextSession
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -30,10 +32,12 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Where a document came from, which decides how long we can use its URI. */
 enum class OpenOrigin { PICKER, INTENT }
@@ -98,6 +102,7 @@ class TabManager(
 
     /** Reloads the tab bar after a cold start. Transient grants never survive process death. */
     suspend fun restore() {
+        pruneRecentCopies()
         val active = mutex.withLock {
             val stored = db.tabs().openTabs().map { tab ->
                 if (tab.grant == GrantType.TRANSIENT) tab.copy(grant = GrantType.PRIVATE_COPY) else tab
@@ -142,10 +147,106 @@ class TabManager(
                     size = meta.size, lastOpenedAt = now, reopenable = grant == GrantType.PERSISTED,
                 ),
             )
+            if (grant != GrantType.PERSISTED) keepRecentCopy(tab.uri, working)
             id
         }
         activate(tabId)
         return tabId
+    }
+
+    /** How [openRecent] opened a file. */
+    enum class Reopened { ORIGINAL, COPY, UNAVAILABLE }
+
+    /**
+     * Opens a file from Recent or Recently closed. The file itself when Libreon can still read it
+     * (a lasting grant, or a temporary one still valid). Otherwise, for a file that came from
+     * another app with only temporary access, Libreon's own copy of it: the tab then saves
+     * with Save as, since the original can no longer be written.
+     */
+    suspend fun openRecent(uri: Uri, mimeType: String?): Reopened {
+        _tabs.value.firstOrNull { it.uri == uri.toString() }?.let { activate(it.id); return Reopened.ORIGINAL }
+        if (files.hasPersistedGrant(uri)) {
+            open(uri, OpenOrigin.PICKER, mimeType)
+            return Reopened.ORIGINAL
+        }
+        if (canRead(uri)) {
+            open(uri, OpenOrigin.INTENT, mimeType)
+            return Reopened.ORIGINAL
+        }
+        val copy = recentCopy(uri.toString()) ?: return Reopened.UNAVAILABLE
+        val tabId = mutex.withLock {
+            val kind = DocumentKind.detect(copy.name, mimeType) ?: return@withLock null
+            val id = UUID.randomUUID().toString()
+            val working = withContext(Dispatchers.IO) { copy.copyTo(File(files.workingDir(id), copy.name), overwrite = true) }
+            val now = System.currentTimeMillis()
+            val tab = TabEntity(
+                id = id, uri = uri.toString(), displayName = copy.name, kind = kind, mimeType = mimeType,
+                grant = GrantType.PRIVATE_COPY, workingCopyPath = working.path,
+                position = (_tabs.value.maxOfOrNull { it.position } ?: -1) + 1,
+                openedAt = now, lastActiveAt = now,
+            )
+            db.tabs().upsert(tab)
+            _tabs.update { it + tab }
+            db.recents().upsert(
+                RecentEntity(
+                    uri = tab.uri, displayName = tab.displayName, kind = kind, mimeType = mimeType,
+                    size = working.length(), lastOpenedAt = now, reopenable = false,
+                ),
+            )
+            id
+        } ?: return Reopened.UNAVAILABLE
+        activate(tabId)
+        return Reopened.COPY
+    }
+
+    /** Whether Libreon keeps its own copy of [uri] (a file opened from another app). */
+    fun hasRecentCopy(uri: String): Boolean = recentCopy(uri) != null
+
+    private fun canRead(uri: Uri): Boolean =
+        runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false }.getOrDefault(false)
+
+    // --- copies of files opened with temporary access (issue #17) ---
+
+    private val recentCopiesRoot get() = File(context.filesDir, "recent-copies")
+
+    private fun recentCopyDir(uri: String): File {
+        val digest = MessageDigest.getInstance("SHA-256").digest(uri.toByteArray())
+        return File(recentCopiesRoot, digest.joinToString("") { "%02x".format(it) }.take(32))
+    }
+
+    private fun recentCopy(uri: String): File? = recentCopyDir(uri).listFiles()?.firstOrNull { it.isFile && it.length() > 0 }
+
+    /** Keeps (or refreshes) Libreon's copy of a file opened with temporary access, as last saved. */
+    private suspend fun keepRecentCopy(uri: String, source: File) = withContext(Dispatchers.IO) {
+        runCatching {
+            val dir = recentCopyDir(uri).apply { deleteRecursively(); mkdirs() }
+            source.copyTo(File(dir, source.name), overwrite = true)
+        }.onFailure { Log.w(TAG, "could not keep a copy of $uri", it) }
+    }
+
+    /**
+     * Drops copies no longer listed in Recent, Recently closed or the open tabs, and keeps the
+     * rest to the newest [MAX_RECENT_COPIES] within [RECENT_COPIES_BUDGET] bytes.
+     */
+    private suspend fun pruneRecentCopies() = withContext(Dispatchers.IO) {
+        runCatching {
+            val byRecency = (db.recents().all().first().map { it.uri to it.lastOpenedAt } +
+                db.tabs().closedTabs().first().map { it.uri to (it.closedAt ?: 0L) } +
+                db.tabs().openTabs().map { it.uri to Long.MAX_VALUE })
+                .groupBy({ it.first }, { it.second }).mapValues { (_, times) -> times.max() }
+                .entries.sortedByDescending { it.value }.map { recentCopyDir(it.key) }
+            var kept = 0
+            var bytes = 0L
+            val keep = HashSet<File>()
+            for (dir in byRecency) {
+                val size = dir.listFiles()?.sumOf { it.length() } ?: continue
+                if (kept >= MAX_RECENT_COPIES || bytes + size > RECENT_COPIES_BUDGET) continue
+                keep += dir
+                kept++
+                bytes += size
+            }
+            recentCopiesRoot.listFiles()?.filterNot { it in keep }?.forEach { it.deleteRecursively() }
+        }.onFailure { Log.w(TAG, "pruning copies", it) }
     }
 
     fun activate(id: String) {
@@ -170,6 +271,7 @@ class TabManager(
             mutex.withLock {
                 val tab = _tabs.value.firstOrNull { it.id == id } ?: return@withLock
                 unload(id)
+                if (tab.grant != GrantType.PERSISTED) tab.workingCopyPath?.let { keepRecentCopy(tab.uri, File(it)) }
                 files.deleteWorkingDir(id)
                 File(recoveryRoot, id).deleteRecursively()
                 val closed = tab.copy(
@@ -200,6 +302,7 @@ class TabManager(
                 }
                 db.tabs().deleteClosed()
                 db.recents().clear()
+                withContext(Dispatchers.IO) { recentCopiesRoot.deleteRecursively() }
                 _tabs.value = emptyList()
                 _restored.value = emptySet()
                 _activeId.value = null
@@ -207,15 +310,22 @@ class TabManager(
         }
     }
 
-    /** Reopens a closed tab; only possible while we still hold a persisted grant. */
-    suspend fun reopen(closed: TabEntity): Boolean {
+    /**
+     * Reopens a closed tab. Without a lasting grant (a file opened from another app) it opens
+     * from Libreon's copy, if there is one.
+     */
+    suspend fun reopen(closed: TabEntity): Reopened {
         val uri = Uri.parse(closed.uri)
-        if (!files.hasPersistedGrant(uri)) return false
+        if (!files.hasPersistedGrant(uri)) {
+            val result = openRecent(uri, closed.mimeType)
+            if (result != Reopened.UNAVAILABLE) db.tabs().delete(closed.id)
+            return result
+        }
         db.tabs().delete(closed.id)
         open(uri, OpenOrigin.PICKER, closed.mimeType)?.let { newId ->
             closed.viewState?.let { vs -> mutex.withLock { _tabs.value.firstOrNull { it.id == newId }?.let { updateTab(it.copy(viewState = vs)) } } }
         }
-        return true
+        return Reopened.ORIGINAL
     }
 
     fun move(id: String, toIndex: Int) {
@@ -364,7 +474,7 @@ class TabManager(
     }
 
     private fun createSession(tab: TabEntity): DocumentSession = when (tab.kind.engine) {
-        DocumentKind.Engine.PDF -> PdfSession(tab.id)
+        DocumentKind.Engine.PDF -> PdfSession(tab.id).apply { documentName = tab.displayName }
         DocumentKind.Engine.TEXT -> TextSession(tab.id, tab.kind)
         DocumentKind.Engine.OFFICE -> OfficeSession(tab.id, tab.kind, context, File(context.noBackupFilesDir, "office/${tab.id}")) { darkPagesFor(tab.id) }
     }
@@ -463,6 +573,7 @@ class TabManager(
             val meta = files.meta(target)
             tab.workingCopyPath?.let { temp.copyTo(File(it), overwrite = true) }
             session.markSaved()
+            if (tab.grant == GrantType.TRANSIENT) tab.workingCopyPath?.let { keepRecentCopy(tab.uri, File(it)) }
             File(recoveryRoot, tab.id).deleteRecursively()
             updateTab(currentTab(tab.id).copy(dirty = false, recoveryPath = null, recoveryUpdatedAt = null, sourceSize = written, sourceModified = meta.lastModified))
             _restored.update { it - tab.id }
@@ -482,5 +593,7 @@ class TabManager(
     private companion object {
         const val TAG = "TabManager"
         const val RECOVERY_DEBOUNCE_MS = 2_000L
+        const val MAX_RECENT_COPIES = 20
+        const val RECENT_COPIES_BUDGET = 400L * 1024 * 1024
     }
 }

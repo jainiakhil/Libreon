@@ -41,6 +41,9 @@ import org.json.JSONObject
 class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, DocumentTools {
     override val kind = DocumentKind.PDF
 
+    /** The file's name, for things made from it (such as page images). */
+    var documentName: String = "Document"
+
     private val _dirty = MutableStateFlow(false)
     override val dirty: StateFlow<Boolean> = _dirty.asStateFlow()
 
@@ -172,6 +175,14 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
             val heightPx = (widthPx * size.height / size.width).toInt().coerceAtLeast(1)
             Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888).also { doc.render(index, it) }
         }.also { renderCache.put(key, it) }
+    }
+
+    /** Whole page at [widthPx] for saving as an image: not cached, as it is large and used once. */
+    suspend fun renderForExport(index: Int, widthPx: Int): Bitmap = withContext(thread) {
+        val doc = checkNotNull(document) { "session closed" }
+        val size = pageSizes[index]
+        val heightPx = (widthPx * size.height / size.width).toInt().coerceAtLeast(1)
+        Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888).also { doc.render(index, it) }
     }
 
     /**

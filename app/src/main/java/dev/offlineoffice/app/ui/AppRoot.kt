@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Numbers
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.SaveAlt
@@ -83,6 +84,8 @@ import dev.offlineoffice.app.data.TabEntity
 import dev.offlineoffice.app.doc.DocumentKind
 import dev.offlineoffice.app.doc.NewFile
 import dev.offlineoffice.app.session.DocumentTools
+import dev.offlineoffice.app.session.PdfSession
+import dev.offlineoffice.app.ui.viewers.pdf.PageImagesDialog
 import dev.offlineoffice.app.session.SaveAdvice
 import dev.offlineoffice.app.tabs.SaveResult
 import dev.offlineoffice.app.tabs.SessionState
@@ -116,6 +119,7 @@ fun AppRoot(
     var showHome by remember { mutableStateOf(false) }
     var showSwitcher by remember { mutableStateOf(false) }
     var showNewFile by remember { mutableStateOf(false) }
+    var pageImagesFor by remember { mutableStateOf<PdfSession?>(null) }
     var showLicenses by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var confirmCloseAll by remember { mutableStateOf(false) }
@@ -216,6 +220,8 @@ fun AppRoot(
                             onShare = { asPdf -> active?.let { onShare(it.id, it.displayName, asPdf) } },
                             onExportPdf = active?.takeIf { it.kind.engine == DocumentKind.Engine.OFFICE }
                                 ?.let { tab -> { onExportPdf(tab.id, tab.displayName) } },
+                            onPageImages = active?.let { tab -> (sessions[tab.id] as? SessionState.Ready)?.session as? PdfSession }
+                                ?.let { pdf -> { pageImagesFor = pdf } },
                             onFullScreen = { fullScreen = true },
                             onDiscard = active?.takeIf { it.dirty }?.let { tab -> { confirmDiscard = tab } },
                             lightPages = active?.takeIf { dark }?.let { it.id in lightTabs },
@@ -288,6 +294,9 @@ fun AppRoot(
                 IconButton(onClick = { fullScreen = false }) { Icon(Icons.Outlined.FullscreenExit, "Exit full screen") }
             }
         }
+    }
+    pageImagesFor?.let { pdf ->
+        PageImagesDialog(pdf, pdf.documentName, selection = null, onDismiss = { pageImagesFor = null })
     }
     if (showNewFile) {
         NewFileSheet(onCreate = { showNewFile = false; onNewFile(it) }, onDismiss = { showNewFile = false })
@@ -411,6 +420,8 @@ private fun OverflowMenu(
     onShare: (asPdf: Boolean) -> Unit,
     /** Shown for Office documents. */
     onExportPdf: (() -> Unit)?,
+    /** Shown for PDFs. */
+    onPageImages: (() -> Unit)?,
     onFullScreen: () -> Unit,
     /** Shown when the document has unsaved changes. */
     onDiscard: (() -> Unit)?,
@@ -447,6 +458,13 @@ private fun OverflowMenu(
                     leadingIcon = { Icon(Icons.Outlined.Share, null) },
                     onClick = { expanded = false; onShare(false) },
                 )
+                onPageImages?.let { images ->
+                    DropdownMenuItem(
+                        text = { Text("Save pages as images") },
+                        leadingIcon = { Icon(Icons.Outlined.Image, null) },
+                        onClick = { expanded = false; images() },
+                    )
+                }
                 onExportPdf?.let { export ->
                     DropdownMenuItem(
                         text = { Text("Share as PDF") },

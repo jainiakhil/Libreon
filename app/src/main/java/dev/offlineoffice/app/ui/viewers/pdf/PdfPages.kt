@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.FileCopy
 import androidx.compose.material.icons.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.RotateRight
@@ -85,6 +86,7 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
     var confirmDelete by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var savingImages by remember { mutableStateOf<List<Int>?>(null) }
     val pageCount = session.pageSizes.size
 
     fun endSelection() {
@@ -141,6 +143,13 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
         }
     }
 
+    savingImages?.let { pages ->
+        PageImagesDialog(
+            session, session.documentName, selection = pages.takeIf { it.size < pageCount },
+            onDismiss = { savingImages = null; endSelection() },
+        )
+    }
+
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().padding(16.dp), shape = MaterialTheme.shapes.large) {
             Column {
@@ -156,6 +165,9 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
                         IconButton(onClick = { selecting = true }, enabled = !busy) { Icon(Icons.Outlined.Checklist, "Select pages") }
                         IconButton(onClick = { insert.launch(arrayOf("application/pdf")) }, enabled = !busy) {
                             Icon(Icons.Outlined.NoteAdd, "Insert pages from another PDF")
+                        }
+                        IconButton(onClick = { savingImages = session.pageSizes.indices.toList() }, enabled = !busy) {
+                            Icon(Icons.Outlined.Image, "Save all pages as images")
                         }
                         IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close") }
                     }
@@ -175,6 +187,10 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
                         TextButton(onClick = { extracting = sorted; extract.launch("Pages.pdf") }, enabled = any) {
                             Icon(Icons.Outlined.FileCopy, null)
                             Text(" Extract")
+                        }
+                        TextButton(onClick = { savingImages = sorted }, enabled = any) {
+                            Icon(Icons.Outlined.Image, null)
+                            Text(" Save as images")
                         }
                         TextButton(onClick = { confirmDelete = true }, enabled = any && sorted.size < pageCount) {
                             Icon(Icons.Outlined.Delete, null)

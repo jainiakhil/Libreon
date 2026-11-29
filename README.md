@@ -45,6 +45,7 @@ I got tired of that. Every popular Android office app seemed to want my money ev
 - Fill PDF forms, add text, check marks and crosses to flat forms, and **sign** with saved signatures. **Undo** takes back the last change, one step at a time; accepted text or a signature comes back ready to move or edit.
 - **Highlight, underline or strike out text** by long-pressing and dragging, and **annotate** with freehand drawing, rectangles, ellipses and sticky notes. These are standard PDF annotations, so other PDF apps see them too.
 - **Page tools:** rotate, move, delete and extract pages, or insert the pages of another PDF.
+- **Save pages as images** (JPEG or PNG, standard or print quality) to your gallery, in a folder of their own, or share them straight away.
 - Tap links to open them in your browser or mail app, or to jump to another page of the document.
 - Copy selected text and count its words.
 
@@ -57,7 +58,7 @@ I got tired of that. Every popular Android office app seemed to want my money ev
 - **New files:** create a blank Word, Excel or PowerPoint file (or OpenDocument, RTF, text, Markdown or CSV), or an empty file with any name.
 - **Tabs:** keep lots of documents open at once.
 - **Your unsaved work survives anything.** Libreon keeps a private recovery copy of every document you're editing, updated a couple of seconds after you stop typing. If the app is closed, crashes or the phone restarts, all your tabs come back with every unsaved change, and you save when you're ready. The recovery copies stay on your phone, inside the app.
-- **Search** your open, recent and recently closed files by name.
+- **Search** your open, recent and recently closed files by name. Files you opened from another app (a file manager, WhatsApp, Gmail…) reopen from Recent too, from Libreon's own copy when that app only allowed one-time access.
 - **Share** any open document, unsaved edits included, and read it **full screen**.
 - **Word count** for any document and for your selection.
 - Light, dark or follow-the-system themes (set in Settings), "light pages" for a single document while the app is dark, and a themed icon that matches your wallpaper.

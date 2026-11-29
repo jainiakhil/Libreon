@@ -40,6 +40,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -127,11 +129,14 @@ fun SettingsScreen(settings: Settings, onLicenses: () -> Unit, onDismiss: () -> 
                     leadingContent = { Icon(Icons.Outlined.BugReport, null) },
                 )
                 CoffeeBanner(onClick = { openInBrowser(context, COFFEE_URL) })
+                var fox by remember { mutableStateOf(false) }
                 Image(
                     painterResource(R.drawable.libreon_logo),
                     contentDescription = null,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp, bottom = 32.dp).size(120.dp),
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp, bottom = 32.dp).size(120.dp)
+                        .foxTaps { fox = true },
                 )
+                if (fox) FlyingFox(onDone = { fox = false })
             }
         }
     }

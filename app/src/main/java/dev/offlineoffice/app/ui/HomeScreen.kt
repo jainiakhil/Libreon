@@ -151,12 +151,9 @@ fun HomeScreen(tabs: TabManager, onOpen: () -> Unit, onNew: () -> Unit, onSelect
                 items(filteredRecents, key = { "recent-" + it.uri }) { recent ->
                     ListItem(
                         modifier = Modifier.clickable(role = Role.Button) {
-                            if (!recent.reopenable) {
-                                onMessage("Pick ${recent.displayName} again with Open to reopen it")
-                                return@clickable
-                            }
                             scope.launch {
-                                runCatching { tabs.open(Uri.parse(recent.uri), OpenOrigin.PICKER, recent.mimeType) }
+                                runCatching { tabs.openRecent(Uri.parse(recent.uri), recent.mimeType) }
+                                    .onSuccess { reportReopen(it, recent.displayName, onMessage) }
                                     .onFailure { onMessage("Cannot reopen ${recent.displayName}: it may have moved or been deleted") }
                             }
                         },
@@ -165,7 +162,14 @@ fun HomeScreen(tabs: TabManager, onOpen: () -> Unit, onNew: () -> Unit, onSelect
                         supportingContent = {
                             val size = recent.size?.let { Formatter.formatShortFileSize(context, it) + " · " }.orEmpty()
                             val time = DateUtils.getRelativeTimeSpanString(recent.lastOpenedAt)
-                            Text(size + time + if (recent.reopenable) "" else " · re-pick to open")
+                            // Files opened from another app reopen from Libreon's own copy.
+                            val hasCopy = remember(recent.uri, recent.lastOpenedAt) { !recent.reopenable && tabs.hasRecentCopy(recent.uri) }
+                            val note = when {
+                                recent.reopenable -> ""
+                                hasCopy -> " · opens Libreon's copy"
+                                else -> " · re-pick to open"
+                            }
+                            Text(size + time + note)
                         },
                         trailingContent = if (recent.pinned) ({ Icon(Icons.Outlined.PushPin, "Pinned") }) else null,
                     )
@@ -176,7 +180,11 @@ fun HomeScreen(tabs: TabManager, onOpen: () -> Unit, onNew: () -> Unit, onSelect
                 items(filteredClosed, key = { "closed-" + it.id }) { tab ->
                     ListItem(
                         modifier = Modifier.clickable(role = Role.Button) {
-                            scope.launch { if (!tabs.reopen(tab)) onMessage("${tab.displayName} can no longer be opened without picking it again") }
+                            scope.launch {
+                                runCatching { tabs.reopen(tab) }
+                                    .onSuccess { reportReopen(it, tab.displayName, onMessage) }
+                                    .onFailure { onMessage("Cannot reopen ${tab.displayName}: it may have moved or been deleted") }
+                            }
                         },
                         leadingContent = { Icon(tab.kind.icon, null) },
                         headlineContent = { Text(tab.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -188,6 +196,16 @@ fun HomeScreen(tabs: TabManager, onOpen: () -> Unit, onNew: () -> Unit, onSelect
         if (query.isEmpty()) {
             item { LogoFooter(showIntro = open.isEmpty() && recents.isEmpty()) }
         }
+    }
+}
+
+private fun reportReopen(result: TabManager.Reopened, name: String, onMessage: (String) -> Unit) {
+    when (result) {
+        TabManager.Reopened.ORIGINAL -> Unit
+        TabManager.Reopened.COPY -> onMessage(
+            "Opened Libreon's copy of $name. Saving will ask where to save it.",
+        )
+        TabManager.Reopened.UNAVAILABLE -> onMessage("Pick $name again with Open to reopen it")
     }
 }
 
