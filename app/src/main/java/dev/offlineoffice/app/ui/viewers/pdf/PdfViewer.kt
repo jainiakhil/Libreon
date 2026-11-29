@@ -280,6 +280,10 @@ private fun PdfToolbar(state: PdfViewerState, onThumbnails: () -> Unit, onSign: 
             IconButton(onClick = { state.zoomBy(1.25f) }, enabled = state.zoom < state.maxZoom * 0.999f) {
                 Icon(Icons.Outlined.ZoomIn, "Zoom in")
             }
+            val canUndo by state.session.canUndo.collectAsState()
+            IconButton(onClick = state::undo, enabled = canUndo) {
+                Icon(Icons.AutoMirrored.Outlined.Undo, "Undo")
+            }
             Spacer(Modifier.width(8.dp))
             Box {
                 TextButton(onClick = { state.commitEdit(); annotateMenu = true }) {
@@ -331,11 +335,6 @@ private fun PdfToolbar(state: PdfViewerState, onThumbnails: () -> Unit, onSign: 
                 Icon(Icons.Outlined.Draw, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("Sign")
-            }
-            // Next to Fill and Sign, so it is on screen when the toolbar is scrolled to them.
-            val canUndo by state.session.canUndo.collectAsState()
-            IconButton(onClick = state::undo, enabled = canUndo) {
-                Icon(Icons.AutoMirrored.Outlined.Undo, "Undo")
             }
         }
     }
