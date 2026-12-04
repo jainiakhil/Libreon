@@ -16,8 +16,8 @@ The build inlines the fox artwork from `art/Libreon_Artwork_*.svg` wherever the 
 
 ## Posters and video
 
-The "Posters to share" section shows the posters in a sideways strip, with the promo video as the last tile after a divider. Tapping any tile opens it in a pop-up.
+The "Posters to share" section shows the posters in a sideways strip, with the promo video as the first tile, then a divider and the posters. Tapping any tile opens it in a pop-up.
 
 - Posters live in `site/assets/posters/`: `posterN.webp` (600 × 900, shown in the strip) and `posterN-full.webp` (1200 × 1800, opened on tap). They are made from `art/Libreon_PosterN_v2.png`. The download poster (poster 1, with the QR code) comes last.
-- The video is `site/assets/video/libreon-promo.mp4` (720 × 1280, portrait), with `libreon-promo.webp` as its still frame before it plays.
+- The video is `site/assets/video/libreon-promo.mp4` (1080 × 1920, portrait, 24 s, made with the /brag skill from real recordings of the app), with `libreon-promo.webp` (a frame from its opening) as its still before it plays.
 - To add, remove or reorder posters, edit the `<figure class="poster">` blocks in the template, keeping the `alt` text up to date, then rebuild.

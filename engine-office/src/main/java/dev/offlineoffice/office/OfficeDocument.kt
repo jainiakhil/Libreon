@@ -206,6 +206,7 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                 webView.evaluateJavascript(VIEW_TAPS_JS, null)
                 webView.evaluateJavascript(PAGE_JS, null)
                 webView.evaluateJavascript(BUTTON_TIPS_JS, null)
+                webView.evaluateJavascript(KEEP_CONNECTION_JS, null)
                 // The value may have changed while the page loaded.
                 webView.evaluateJavascript("if (window.keyboard) window.keyboard.hardwareKeyboardAttached = ${bridge.hardwareKeyboard};", null)
             }
@@ -562,6 +563,29 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                 document.addEventListener(type, (e) => { if (swallowing()) block(e); }, true);
               }
               document.addEventListener('contextmenu', (e) => { if (inToolbar(e.target)) e.preventDefault(); }, true);
+            })();
+        """.trimIndent()
+
+        /**
+         * The page talks to the engine through its "proxy socket", whose watchdog closes the
+         * connection when 4 messages are waiting and nothing has come back for 30 seconds. With
+         * the engine inside the app, 30 quiet seconds only means the user was reading: the first
+         * thing they then did (usually tapping the pencil) queued a few messages at once, the
+         * watchdog fired, and the page showed "The server has been disconnected" until the
+         * document was reopened. While the connection is healthy (fewer than 4 messages waiting)
+         * its "last heard from" time is kept fresh, so only a genuinely stuck engine (4 or more
+         * messages unanswered for 30 seconds) still trips the watchdog.
+         */
+        val KEEP_CONNECTION_JS = """
+            (function () {
+              if (window.__libreonKeepConnection) return;
+              window.__libreonKeepConnection = true;
+              setInterval(function () {
+                const s = window.socket;
+                if (s && typeof s.lastDataTimestamp === 'number' && s.readyState === 1 && s.msgInflight < 4) {
+                  s.lastDataTimestamp = performance.now();
+                }
+              }, 2000);
             })();
         """.trimIndent()
 
