@@ -564,3 +564,20 @@ html.js .scene:not(.is-playing) *, html.js .scene:not(.is-playing) { animation-p
   .cf, .spark, .twinkle { opacity: 1; }
   .speed { opacity: .8; }
 }
+
+/* ---------- In the news ---------- */
+section.press { padding: 0 0 clamp(8px, 2vw, 16px); }
+.press__card {
+  display: flex; flex-direction: column; gap: 6px; max-width: 760px; margin: 0 auto; padding: 18px 22px;
+  background: var(--surface); color: var(--text); border: 2.5px solid var(--line); border-radius: var(--radius);
+  box-shadow: 4px 4px 0 var(--shadow); text-decoration: none; transition: transform .15s ease, box-shadow .15s ease;
+}
+.press__card:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--shadow); text-decoration: none; }
+.press__card:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--shadow); }
+.press__kicker { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }
+.press__quote { font: 800 clamp(1.1rem, 2.6vw, 1.4rem)/1.25 var(--font-display); letter-spacing: -.01em; }
+.press__src { color: var(--muted); font-size: .93rem; }
+.press__src b { color: var(--text); }
+.press__arrow { display: inline-block; vertical-align: -4px; margin-left: 4px; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s ease; }
+.press__card:hover .press__arrow { transform: translateX(3px); }
+@media (prefers-reduced-motion: reduce) { .press__card, .press__arrow { transition: none; } .press__card:hover { transform: none; } }
