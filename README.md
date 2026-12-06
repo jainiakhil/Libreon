@@ -11,6 +11,12 @@
   <br><sub>Or let <a href="https://obtainium.imranr.dev/">Obtainium</a> install Libreon and keep it updated from these releases; the badge sets it up for your phone in one tap.</sub>
 </p>
 
+> [!TIP]
+> **Help bring Libreon to Google Play.** Libreon is in a 14-day closed test on Google Play, and Google needs testers before it can go public. To join:
+> 1. Join the [libreon-testers Google Group](https://groups.google.com/g/libreon-testers) with your Google account.
+> 2. Opt in at [play.google.com/apps/testing/dev.libreon.app](https://play.google.com/apps/testing/dev.libreon.app), then install Libreon from Play.
+> 3. Keep it installed for 14 days. Bug reports and ideas are welcome in [Issues](https://github.com/jainiakhil/Libreon/issues).
+
 ---
 
 ## Why this exists
@@ -74,6 +80,8 @@ The only web links in the app are at the bottom of Settings (the GitHub page and
    - `arm64-v8a` for almost every phone and tablet;
    - `x86_64` for emulators and some Chromebooks.
 2. Open it and allow installing from your browser or file manager when Android asks.
+
+Or join the Google Play test (the steps are at the top of this page) and install it from Play.
 
 Requires **Android 12 or newer**. The download is about 115 MB, because a whole office engine lives inside. Office documents also need a reasonably recent **Android System WebView** (version 98 or newer, from 2022); if yours is older, Libreon says so, and updating it from your app store fixes it.
 
