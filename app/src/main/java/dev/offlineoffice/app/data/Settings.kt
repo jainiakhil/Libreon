@@ -44,6 +44,13 @@ class Settings(context: Context) {
         prefs.edit().putInt(KEY_SELECTION_TIP, _selectionTipCount.value).apply()
     }
 
+    /** Shows every one-time tip again, as on first use. */
+    fun resetTips() {
+        _officeTipSeen.value = false
+        _selectionTipCount.value = 0
+        prefs.edit().remove(KEY_OFFICE_TIP).remove(KEY_SELECTION_TIP).apply()
+    }
+
     fun setTheme(mode: ThemeMode) {
         _theme.value = mode
         prefs.edit().putString(KEY_THEME, mode.name).apply()

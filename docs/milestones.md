@@ -201,3 +201,6 @@ The first round of feedback from the Google Play closed test.
 - **PDF scroll handle** (issue #24): drag the handle on the right edge through long documents; it shows the page number while dragged.
 - **Ten PDF pens** (issue #25) for drawing and shapes, each with its own colour and thickness, kept between sessions.
 - **Speaker notes** (issue #26): a Notes button in presentations shows each slide's notes under the slides, to read in view mode and edit in edit mode. Empty notes say how to add them, and the pencil button moves above the panel.
+
+## Unreleased
+- **Show all tips again** (Settings → Tips): brings back the one-time tips (the first-run tip and the text-selection tip), as on first use.

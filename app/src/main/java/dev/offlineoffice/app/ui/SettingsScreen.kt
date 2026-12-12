@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.LocalCafe
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -111,6 +112,17 @@ fun SettingsScreen(settings: Settings, onLicenses: () -> Unit, onDismiss: () -> 
                     headlineContent = { Text("Tab bar on wide screens") },
                     supportingContent = { Text("Shown in landscape and on tablets. The arrow button in the top bar also hides it.") },
                     trailingContent = { Switch(checked = tabBar, onCheckedChange = null) },
+                )
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                SectionTitle("Tips")
+                ListItem(
+                    modifier = Modifier.selectable(selected = false, role = Role.Button) {
+                        settings.resetTips()
+                        Toast.makeText(context, "Tips will show again", Toast.LENGTH_SHORT).show()
+                    },
+                    headlineContent = { Text("Show all tips again") },
+                    supportingContent = { Text("The tips shown the first few times you use Libreon, such as how to select text while editing") },
+                    leadingContent = { Icon(Icons.Outlined.Lightbulb, null) },
                 )
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 SectionTitle("About")
