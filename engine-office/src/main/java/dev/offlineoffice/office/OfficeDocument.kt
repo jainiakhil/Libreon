@@ -13,6 +13,7 @@ import android.view.GestureDetector
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
 import java.io.File
 import java.io.IOException
@@ -208,6 +209,7 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                 webView.evaluateJavascript(BUTTON_TIPS_JS, null)
                 webView.evaluateJavascript(KEEP_CONNECTION_JS, null)
                 webView.evaluateJavascript(LONG_PRESS_SELECTS_JS, null)
+                webView.evaluateJavascript(SHOW_KEYBOARD_JS, null)
                 // The value may have changed while the page loaded.
                 webView.evaluateJavascript("if (window.keyboard) window.keyboard.hardwareKeyboardAttached = ${bridge.hardwareKeyboard};", null)
             }
@@ -283,6 +285,16 @@ internal class OfficeDocument(private val context: Context, val file: File) {
             }
             synthesizing = false
         }
+    }
+
+    /**
+     * Asks Android for the on-screen keyboard. The page normally gets it by focusing its text
+     * box, but on some phones (a Galaxy A03 with Gboard, issue #27) the keyboard never came up,
+     * so the app asks too. Where it is already up, this changes nothing.
+     */
+    private fun showKeyboard() {
+        if (!webView.hasFocus()) webView.requestFocus()
+        context.getSystemService(InputMethodManager::class.java)?.showSoftInput(webView, InputMethodManager.SHOW_IMPLICIT)
     }
 
     /** Engine to front-end: queue the message and have the page fetch the queue. */
@@ -369,6 +381,10 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                 return false
             }
             "EDITMODE" -> editing = message.substringAfter(' ', "").trim() == "on"
+            SHOW_KEYBOARD -> {
+                if (editing && !bridge.hardwareKeyboard) webView.post { showKeyboard() }
+                return false
+            }
             VIEW_TAP -> {
                 // Give a tap on the pencil button time to switch to edit mode first.
                 if (!editing && !readOnly) webView.postDelayed({ if (!editing) _viewTaps.tryEmit(Unit) }, VIEW_TAP_SETTLE_MS)
@@ -408,6 +424,31 @@ internal class OfficeDocument(private val context: Context, val file: File) {
         /** Front-end message (made up by [OPEN_LINKS_JS]) asking to open a link elsewhere. */
         const val OPEN_LINK = "LIBREON_OPENLINK"
         val LINK_SCHEMES = listOf("http://", "https://", "mailto:", "tel:")
+
+        /** Front-end message (made up by [SHOW_KEYBOARD_JS]): the page wants to be typed in. */
+        const val SHOW_KEYBOARD = "LIBREON_SHOWKEYBOARD"
+
+        /**
+         * Tells the app whenever the page focuses its text box asking for the keyboard (a tap on
+         * text in edit mode, with no physical keyboard), so the app can ask Android for it too.
+         */
+        val SHOW_KEYBOARD_JS = """
+            (function install() {
+              const input = window.app && app.map && app.map._textInput;
+              if (!input) { setTimeout(install, 500); return; }
+              if (input.__libreonShowKeyboard) return;
+              input.__libreonShowKeyboard = true;
+              const focus = input.focus;
+              input.focus = function (wantsKeyboard) {
+                const result = focus.apply(this, arguments);
+                if (wantsKeyboard === true && app.map.isEditMode() && this.canAcceptKeyboardInput() &&
+                    !(window.keyboard && window.keyboard.hardwareKeyboardAttached)) {
+                  window.COOLMessageHandler.postMobileMessage('$SHOW_KEYBOARD');
+                }
+                return result;
+              };
+            })();
+        """.trimIndent()
 
         /** Front-end message (made up by [VIEW_TAPS_JS]): a tap on the page itself. */
         const val VIEW_TAP = "LIBREON_VIEWTAP"
