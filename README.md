@@ -41,6 +41,7 @@ I got tired of that. Every popular Android office app seemed to want my money ev
 - Find in document (with match counts), zoom buttons and zoom levels (fit width, 50%–400%), and a live page number and word count for Word documents.
 - **Speaker notes** for presentations: the Notes button shows the current slide's notes under the slides, to read, or to edit in edit mode.
 - **Long-press any toolbar button** to see what it does.
+- If the on-screen keyboard doesn't come up while editing, the **keyboard button** at the start of the bottom toolbar brings it up.
 - **Export or share as PDF**, ready for printing (Android's share sheet includes Print).
 - Copy and paste with other apps.
 - Tap a link to open it in your browser or mail app.

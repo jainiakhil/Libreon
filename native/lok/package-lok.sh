@@ -79,6 +79,13 @@ cat > "$OUT/assets/dist/branding.css" <<'CSS'
 }
 #libreon-notes:active, #libreon-notes[aria-pressed="true"] { background: rgba(127, 127, 127, 0.25) !important; }
 #libreon-notes img { width: 24px; height: 24px; }
+/* The keyboard button the app adds to the bottom toolbar in edit mode (OfficeDocument.KEYBOARD_BUTTON_JS). */
+#libreon-keyboard {
+  flex: none; width: 34px !important; height: 30px !important; padding: 3px 5px !important; margin: 0 2px 0 4px !important;
+  border: none !important; background: transparent !important; box-shadow: none !important; border-radius: 6px;
+}
+#libreon-keyboard:active { background: rgba(127, 127, 127, 0.25) !important; }
+#libreon-keyboard img { width: 24px; height: 24px; }
 /* PowerPoint's slide strip (portrait): in a presentation with sections, each section's title bar
    sits in the strip as a full-width block and wraps the thumbnails onto rows below the visible
    strip. Keep one row, with a compact section label before each section's slides. */

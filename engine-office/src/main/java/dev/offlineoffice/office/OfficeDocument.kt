@@ -219,6 +219,7 @@ internal class OfficeDocument(private val context: Context, val file: File) {
     private fun addZoomButtons() = webView.post {
         webView.evaluateJavascript(ZOOM_BUTTONS_JS, null)
         webView.evaluateJavascript(NOTES_BUTTON_JS, null)
+        webView.evaluateJavascript(KEYBOARD_BUTTON_JS, null)
     }
 
     /** Writes the document as a PDF to [target], leaving the document itself as it is. */
@@ -293,11 +294,13 @@ internal class OfficeDocument(private val context: Context, val file: File) {
     /**
      * Asks Android for the on-screen keyboard. The page normally gets it by focusing its text
      * box, but on some phones (a Galaxy A03 with Gboard, issue #27) the keyboard never came up,
-     * so the app asks too. Where it is already up, this changes nothing.
+     * so the app asks too. Where it is already up, this changes nothing. [userAsked] is for the
+     * keyboard button: an explicit request, which Android honours more readily than an implicit one.
      */
-    private fun showKeyboard() {
+    private fun showKeyboard(userAsked: Boolean = false) {
         if (!webView.hasFocus()) webView.requestFocus()
-        context.getSystemService(InputMethodManager::class.java)?.showSoftInput(webView, InputMethodManager.SHOW_IMPLICIT)
+        context.getSystemService(InputMethodManager::class.java)
+            ?.showSoftInput(webView, if (userAsked) 0 else InputMethodManager.SHOW_IMPLICIT)
     }
 
     /** Engine to front-end: queue the message and have the page fetch the queue. */
@@ -388,6 +391,12 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                 if (editing && !bridge.hardwareKeyboard) webView.post { showKeyboard() }
                 return false
             }
+            // The keyboard button: no physical keyboard check, in case the phone reports one it
+            // doesn't have (#14) or the page never asks (#27).
+            FORCE_KEYBOARD -> {
+                if (editing) webView.post { showKeyboard(userAsked = true) }
+                return false
+            }
             VIEW_TAP -> {
                 // Give a tap on the pencil button time to switch to edit mode first.
                 if (!editing && !readOnly) webView.postDelayed({ if (!editing) _viewTaps.tryEmit(Unit) }, VIEW_TAP_SETTLE_MS)
@@ -430,6 +439,52 @@ internal class OfficeDocument(private val context: Context, val file: File) {
 
         /** Front-end message (made up by [SHOW_KEYBOARD_JS]): the page wants to be typed in. */
         const val SHOW_KEYBOARD = "LIBREON_SHOWKEYBOARD"
+
+        /** Front-end message (made up by [KEYBOARD_BUTTON_JS]): the keyboard button was tapped. */
+        const val FORCE_KEYBOARD = "LIBREON_FORCEKEYBOARD"
+
+        /**
+         * A keyboard button at the start of the bottom toolbar in edit mode, for when the on-screen
+         * keyboard doesn't come up by itself: it puts the page's text box in focus for typing and
+         * asks Android for the keyboard, whether or not a physical keyboard seems to be attached.
+         * Typing goes where the text cursor is.
+         */
+        val KEYBOARD_BUTTON_JS = """
+            (function install(attempts) {
+              if (document.getElementById('libreon-keyboard')) return;
+              if (!document.getElementById('toolbar-down') || !app.map || !app.map._textInput || !app.LOUtil) {
+                if (attempts > 0) setTimeout(() => install(attempts - 1), 500);
+                return;
+              }
+              const button = document.createElement('button');
+              button.id = 'libreon-keyboard';
+              button.title = 'Show keyboard';
+              button.setAttribute('aria-label', 'Show keyboard');
+              const img = document.createElement('img');
+              img.alt = '';
+              app.LOUtil.setImage(img, 'lc_keyboardshortcuts.svg', app.map);
+              button.appendChild(img);
+              // Keep the text box focused: a press on the button would otherwise take the focus.
+              button.addEventListener('pointerdown', (e) => e.preventDefault());
+              button.addEventListener('mousedown', (e) => e.preventDefault());
+              button.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (!app.map.isEditMode()) return;
+                app.map.focus(true);
+                window.COOLMessageHandler.postMobileMessage('$FORCE_KEYBOARD');
+              });
+              const place = () => {
+                const first = document.querySelector('#toolbar-down .unotoolbutton');
+                if (first && first !== button && first.previousSibling !== button) first.before(button);
+              };
+              let pending = 0;
+              new MutationObserver(() => {
+                clearTimeout(pending);
+                pending = setTimeout(place, 200);
+              }).observe(document.body, { childList: true, subtree: true });
+              place();
+            })(40)
+        """.trimIndent()
 
         /**
          * Tells the app whenever the page focuses its text box asking for the keyboard (a tap on
