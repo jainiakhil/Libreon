@@ -190,6 +190,7 @@ fun PdfViewer(session: PdfSession) {
             state.drawTool?.let { tool ->
                 Box(Modifier.align(Alignment.TopCenter).padding(8.dp)) { DrawBar(state, tool) }
             }
+            PdfScrollThumb(state, listState, viewport.height, Modifier.align(Alignment.TopEnd))
             Surface(
                 Modifier.align(Alignment.BottomEnd).padding(12.dp),
                 shape = MaterialTheme.shapes.small,
