@@ -207,6 +207,7 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                 webView.evaluateJavascript(PAGE_JS, null)
                 webView.evaluateJavascript(BUTTON_TIPS_JS, null)
                 webView.evaluateJavascript(KEEP_CONNECTION_JS, null)
+                webView.evaluateJavascript(LONG_PRESS_SELECTS_JS, null)
                 // The value may have changed while the page loaded.
                 webView.evaluateJavascript("if (window.keyboard) window.keyboard.hardwareKeyboardAttached = ${bridge.hardwareKeyboard};", null)
             }
@@ -586,6 +587,46 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                   s.lastDataTimestamp = performance.now();
                 }
               }, 2000);
+            })();
+        """.trimIndent()
+
+        /**
+         * While editing Word and PowerPoint text, the front-end opens its context menu on a
+         * long-press, but Android users long-press to select a word. With nothing selected, a
+         * long-press there now selects the word (as a double-tap does); a long-press with text
+         * already selected still opens the menu, for cut, copy and paste. Spreadsheets keep the
+         * menu, since a long-press there is about the cell.
+         */
+        val LONG_PRESS_SELECTS_JS = """
+            (function install() {
+              const c = window.app && app.sectionContainer;
+              if (!c) { setTimeout(install, 500); return; }
+              if (c.__libreonLongPress) return;
+              c.__libreonLongPress = true;
+              const menu = c.propagateOnContextMenu;
+              let selectedAt = 0;
+              c.propagateOnContextMenu = function (section, point, e) {
+                // A long-press reaches here twice: from the front-end's own long-press timer (as
+                // a "mousemove") and then as the browser's touch "contextmenu".
+                const touch = e && (e.type === 'mousemove' || (e.type === 'contextmenu' && e.pointerType === 'touch'));
+                if (touch && Date.now() - selectedAt < 1500) {
+                  if (e.preventDefault) e.preventDefault();
+                  return;
+                }
+                const type = app.map && app.map.getDocType && app.map.getDocType();
+                const editing = app.map && app.map.isEditMode && app.map.isEditMode();
+                const view = app.activeDocument && app.activeDocument.activeView;
+                if (touch && editing && (type === 'text' || type === 'presentation') && !(view && view.hasTextSelection)) {
+                  selectedAt = Date.now();
+                  if (e.preventDefault) e.preventDefault();
+                  // Lifting the finger ends with a tap, which would clear a selection made now,
+                  // so the word is selected just after, with two taps (as a double-tap does).
+                  const select = () => setTimeout(() => { this.propagateOnClick(section, point, e); this.propagateOnClick(section, point, e); }, 60);
+                  document.addEventListener('touchend', select, { once: true, capture: true });
+                  return;
+                }
+                return menu.apply(this, arguments);
+              };
             })();
         """.trimIndent()
 

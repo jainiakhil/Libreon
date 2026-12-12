@@ -99,7 +99,7 @@ fun OfficeView(session: OfficeSession, onSave: () -> Unit, onReload: () -> Unit)
             Surface(color = MaterialTheme.colorScheme.tertiaryContainer) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Tip: tap the pencil button to edit. Double-tap a word (or long-press it while reading) to select it, then drag the handles. Long-press any toolbar button to see what it does.",
+                        "Tip: tap the pencil button to edit. Long-press or double-tap a word to select it, then drag the handles. Long-press any toolbar button to see what it does.",
                         Modifier.weight(1f).padding(vertical = 8.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
