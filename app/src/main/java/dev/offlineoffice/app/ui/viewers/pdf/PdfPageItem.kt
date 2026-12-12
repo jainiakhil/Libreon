@@ -184,7 +184,7 @@ fun PdfPageItem(state: PdfViewerState, index: Int) {
                 }
                 // Drawing in progress, in the colour it will be saved in.
                 val inkColor = Color(state.inkColor)
-                val inkStroke = Stroke(PdfViewerState.INK_WIDTH * scale, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                val inkStroke = Stroke(state.inkWidth * scale, cap = StrokeCap.Round, join = StrokeJoin.Round)
                 ink?.let { draft ->
                     (draft.strokes + listOfNotNull(draft.current)).forEach { points ->
                         val path = Path()

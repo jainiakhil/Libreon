@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 package dev.offlineoffice.app.ui.viewers.pdf
 
 import androidx.compose.animation.AnimatedVisibility

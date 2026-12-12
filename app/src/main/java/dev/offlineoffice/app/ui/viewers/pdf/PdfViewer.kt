@@ -92,6 +92,7 @@ import dev.offlineoffice.app.ui.openExternalLink
 import dev.offlineoffice.app.text.WordCounter
 import dev.offlineoffice.pdf.AnnotType
 import dev.offlineoffice.pdf.FormType
+import kotlinx.coroutines.flow.combine
 
 /**
  * The PDF viewer: continuous pages with pinch/button zoom and sharp re-rendering, thumbnails,
@@ -123,6 +124,14 @@ fun PdfViewer(session: PdfSession) {
             }
     }
     LaunchedEffect(session) { session.findRequests.collect { state.searchOpen = true } }
+    // The pens are shared by every document and kept between sessions.
+    LaunchedEffect(state) {
+        PenStore.load(context)
+        combine(PenStore.pens, PenStore.selected) { pens, slot -> pens[slot] }.collect { pen ->
+            state.inkColor = pen.color
+            state.inkWidth = pen.width
+        }
+    }
     // Tapping a signature field opens the picker for it.
     LaunchedEffect(state) {
         snapshotFlow { state.signatureTarget }.collect { if (it != null) showSignatures = true }
@@ -413,32 +422,13 @@ private fun SelectionBar(state: PdfViewerState, selection: PdfTextSelection) {
 private const val UNDERLINE_COLOR = 0xFF1E88E5.toInt()
 private const val STRIKE_COLOR = 0xFFE53935.toInt()
 
-/** While a drawing tool is on: its hint, colour choices and Done. */
+/** While a drawing tool is on: its hint, the pens and Done. */
 @Composable
 private fun DrawBar(state: PdfViewerState, tool: DrawTool) {
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer, shadowElevation = 4.dp) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-            Text(tool.hint, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PdfViewerState.INK_COLORS.forEachIndexed { i, argb ->
-                    val chosen = state.inkColor == argb
-                    Box(
-                        Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(if (chosen) 30.dp else 24.dp)
-                            .background(Color(argb), CircleShape)
-                            .border(if (chosen) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                            .clickable(onClickLabel = "Draw in ${INK_NAMES[i]}", role = Role.RadioButton) { state.inkColor = argb },
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = state::finishDrawing) { Text("Done") }
-            }
-        }
+        PenBar(tool.hint, state::finishDrawing)
     }
 }
-
-private val INK_NAMES = listOf("red", "blue", "green", "black")
 
 /** Asks for a new note's text. */
 @Composable

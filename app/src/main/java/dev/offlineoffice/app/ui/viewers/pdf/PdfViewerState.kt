@@ -99,7 +99,9 @@ class PdfViewerState(
 
     // drawing, shapes and notes
     var drawTool by mutableStateOf<DrawTool?>(null)
+    /** The chosen pen's colour and thickness (see [PenStore]). */
     var inkColor by mutableIntStateOf(INK_COLORS[0])
+    var inkWidth by mutableFloatStateOf(INK_WIDTH)
     var ink by mutableStateOf<InkDraft?>(null)
         private set
     var shape by mutableStateOf<ShapeDraft?>(null)
@@ -490,7 +492,7 @@ class PdfViewerState(
                 val r = s.rect
                 if (r.width < 4 || r.height < 4) return
                 val ellipse = drawTool == DrawTool.ELLIPSE
-                scope.launch { if (!session.addShape(s.page, r, ellipse, inkColor, INK_WIDTH)) onMessage("Could not add the shape") }
+                scope.launch { if (!session.addShape(s.page, r, ellipse, inkColor, inkWidth)) onMessage("Could not add the shape") }
             }
             null -> Unit
         }
@@ -501,7 +503,7 @@ class PdfViewerState(
         ink = null
         val strokes = draft.strokes.toList()
         if (strokes.isEmpty()) return
-        scope.launch { if (!session.addInk(draft.page, strokes, inkColor, INK_WIDTH)) onMessage("Could not add the drawing") }
+        scope.launch { if (!session.addInk(draft.page, strokes, inkColor, inkWidth)) onMessage("Could not add the drawing") }
     }
 
     /** Adds the note being placed, with [text]. */

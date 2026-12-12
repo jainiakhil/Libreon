@@ -47,7 +47,7 @@ I got tired of that. Every popular Android office app seemed to want my money ev
 **PDF**
 - Smooth viewing with pinch zoom (up to 1600%, depending on the page and screen, or zoomed out to see several pages), preset zoom levels, thumbnails, search, and a scroll handle you can drag through long documents.
 - Fill PDF forms, add text, check marks and crosses to flat forms, and **sign** with saved signatures. **Undo** takes back the last change, one step at a time; accepted text or a signature comes back ready to move or edit.
-- **Highlight, underline or strike out text** by long-pressing and dragging, and **annotate** with freehand drawing, rectangles, ellipses and sticky notes. These are standard PDF annotations, so other PDF apps see them too.
+- **Highlight, underline or strike out text** by long-pressing and dragging, and **annotate** with freehand drawing, rectangles, ellipses and sticky notes, using ten pens whose colour and thickness you choose. These are standard PDF annotations, so other PDF apps see them too.
 - **Page tools:** rotate, move, delete and extract pages, or insert the pages of another PDF.
 - **Save pages as images** (JPEG or PNG, standard or print quality) to your gallery, in a folder of their own, or share them straight away.
 - Tap links to open them in your browser or mail app, or to jump to another page of the document.
