@@ -39,6 +39,7 @@ I got tired of that. Every popular Android office app seemed to want my money ev
 - Apple **Pages, Numbers and Keynote** files open read-only.
 - Documents open for reading, so a stray tap can't change them: tap the pencil button at the bottom right of the page to start editing.
 - Find in document (with match counts), zoom buttons and zoom levels (fit width, 50%–400%), and a live page number and word count for Word documents.
+- **Speaker notes** for presentations: the Notes button shows the current slide's notes under the slides, to read, or to edit in edit mode.
 - **Long-press any toolbar button** to see what it does.
 - **Export or share as PDF**, ready for printing (Android's share sheet includes Print).
 - Copy and paste with other apps.

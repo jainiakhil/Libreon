@@ -216,7 +216,10 @@ internal class OfficeDocument(private val context: Context, val file: File) {
         }
     }
 
-    private fun addZoomButtons() = webView.post { webView.evaluateJavascript(ZOOM_BUTTONS_JS, null) }
+    private fun addZoomButtons() = webView.post {
+        webView.evaluateJavascript(ZOOM_BUTTONS_JS, null)
+        webView.evaluateJavascript(NOTES_BUTTON_JS, null)
+    }
 
     /** Writes the document as a PDF to [target], leaving the document itself as it is. */
     suspend fun exportPdf(target: File) {
@@ -865,6 +868,69 @@ internal class OfficeDocument(private val context: Context, val file: File) {
               } catch (e) {
                 if (attempts > 0) setTimeout(() => install(attempts - 1), 500);
               }
+            })(40)
+        """.trimIndent()
+
+        /**
+         * A presentation's toolbar gets a Notes button that shows the current slide's speaker notes
+         * in a panel under the slides, readable in view mode and editable in edit mode. The
+         * front-end only offers that panel on desktops, and drops the request while the document is
+         * read-only, so the button asks the engine directly. The engine sends the panel only when
+         * its open state changes, and closing it on the page does not tell the engine, so opening
+         * always closes first.
+         */
+        val NOTES_BUTTON_JS = """
+            (function install(attempts) {
+              if (document.getElementById('libreon-notes')) return;
+              if (!document.getElementById('toolbar-up') || !app.map || !app.socket || !app.map._docLayer || !app.LOUtil) {
+                if (attempts > 0) setTimeout(() => install(attempts - 1), 500);
+                return;
+              }
+              if (app.map.getDocType() !== 'presentation') return;
+              const send = (open) =>
+                app.socket.sendMessage('uno .uno:BottomPaneImpress?BottomPaneImpress:bool=' + open);
+              const wizard = () => document.getElementById('mobile-wizard');
+              const isOpen = () => !!document.getElementById('notesedit') && !!wizard() &&
+                getComputedStyle(wizard()).display !== 'none';
+
+              const button = document.createElement('button');
+              button.id = 'libreon-notes';
+              button.title = 'Speaker notes';
+              button.setAttribute('aria-label', 'Speaker notes');
+              const img = document.createElement('img');
+              img.alt = '';
+              app.LOUtil.setImage(img, 'lc_notesmode.svg', app.map);
+              button.appendChild(img);
+              const showState = () => button.setAttribute('aria-pressed', String(isOpen()));
+              showState();
+              button.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (isOpen()) {
+                  send(false);
+                  app.map.fire('closemobilewizard');
+                } else {
+                  send(false);
+                  setTimeout(() => send(true), 300);
+                }
+                setTimeout(showState, 1500);
+              });
+              // In view mode the top toolbar has room; in edit mode it is full, so the button joins
+              // the slide buttons at the bottom (after Full Screen).
+              const place = () => {
+                if (app.map.isEditMode()) {
+                  const after = document.getElementById('fullscreen');
+                  if (after && after.nextSibling !== button) after.after(button);
+                } else {
+                  const top = document.getElementById('toolbar-up');
+                  if (top && top.previousSibling !== button) top.before(button);
+                }
+              };
+              let pending = 0;
+              new MutationObserver(() => {
+                clearTimeout(pending);
+                pending = setTimeout(() => { place(); showState(); }, 200);
+              }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+              place();
             })(40)
         """.trimIndent()
     }

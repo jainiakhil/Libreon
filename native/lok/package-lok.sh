@@ -72,6 +72,13 @@ cat > "$OUT/assets/dist/branding.css" <<'CSS'
   text-align: left; font-size: 15px !important; box-shadow: none !important;
 }
 #libreon-zoom-menu button:active { background: rgba(127, 127, 127, 0.25) !important; }
+/* The speaker-notes button the app adds to a presentation's toolbar (OfficeDocument.NOTES_BUTTON_JS). */
+#libreon-notes {
+  flex: none; width: 36px !important; height: 34px !important; padding: 5px !important; margin: 0 2px !important;
+  border: none !important; background: transparent !important; box-shadow: none !important; border-radius: 6px;
+}
+#libreon-notes:active, #libreon-notes[aria-pressed="true"] { background: rgba(127, 127, 127, 0.25) !important; }
+#libreon-notes img { width: 24px; height: 24px; }
 /* PowerPoint's slide strip (portrait): in a presentation with sections, each section's title bar
    sits in the strip as a full-width block and wraps the thumbnails onto rows below the visible
    strip. Keep one row, with a compact section label before each section's slides. */
