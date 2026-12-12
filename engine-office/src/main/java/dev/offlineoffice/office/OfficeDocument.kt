@@ -956,16 +956,34 @@ internal class OfficeDocument(private val context: Context, val file: File) {
               img.alt = '';
               app.LOUtil.setImage(img, 'lc_notesmode.svg', app.map);
               button.appendChild(img);
-              const showState = () => button.setAttribute('aria-pressed', String(isOpen()));
+              // The panel would cover the pencil button (which the empty-notes hint points to), so
+              // while it is open the pencil moves up to sit just above it.
+              let wasOpen = false;
+              const showState = () => {
+                wasOpen = isOpen();
+                button.setAttribute('aria-pressed', String(wasOpen));
+                const pencil = document.getElementById('mobile-edit-button');
+                if (!pencil) return;
+                if (wasOpen && pencil.offsetParent) {
+                  const bottom = pencil.offsetParent.getBoundingClientRect().bottom -
+                    wizard().getBoundingClientRect().top + 16;
+                  pencil.style.setProperty('bottom', Math.round(bottom) + 'px', 'important');
+                } else {
+                  pencil.style.removeProperty('bottom');
+                }
+              };
               showState();
+              const open = () => {
+                send(false);
+                setTimeout(() => send(true), 300);
+              };
               button.addEventListener('click', (e) => {
                 e.preventDefault();
                 if (isOpen()) {
                   send(false);
                   app.map.fire('closemobilewizard');
                 } else {
-                  send(false);
-                  setTimeout(() => send(true), 300);
+                  open();
                 }
                 setTimeout(showState, 1500);
               });
@@ -980,10 +998,27 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                   if (top && top.previousSibling !== button) top.before(button);
                 }
               };
+              // The engine's hint for empty notes says to double-tap, which does nothing in view mode,
+              // while in edit mode a single tap is enough.
+              const relabel = () => {
+                const hint = document.querySelector('#notesedit.ui-editengine-placeholder span');
+                if (!hint) return;
+                const text = app.map.isEditMode()
+                  ? 'Tap here to add notes' : 'Tap the pencil button to add or edit notes';
+                if (hint.textContent !== text) hint.textContent = text;
+              };
+              // Switching between view and edit mode closes the panel; open it again if it was open.
+              let wasEditing = app.map.isEditMode();
+              const keepOpen = () => {
+                const editing = app.map.isEditMode();
+                if (editing !== wasEditing && wasOpen && !isOpen()) open();
+                wasEditing = editing;
+              };
               let pending = 0;
               new MutationObserver(() => {
+                relabel();
                 clearTimeout(pending);
-                pending = setTimeout(() => { place(); showState(); }, 200);
+                pending = setTimeout(() => { keepOpen(); place(); showState(); relabel(); }, 200);
               }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
               place();
             })(40)
