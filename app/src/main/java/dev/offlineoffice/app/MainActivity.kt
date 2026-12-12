@@ -45,6 +45,17 @@ private class CreateTypedDocument : ActivityResultContract<Pair<String, String>,
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? = intent?.takeIf { resultCode == android.app.Activity.RESULT_OK }?.data
 }
 
+/**
+ * The type to give the "save as" picker for [name]. Android works out the file's extension from
+ * this type: with "any type" it treated a clash as "file.odt (1)", which nothing could open.
+ * The type Android itself maps the extension to keeps it intact ("file (1).odt"); for an
+ * extension it does not know, octet-stream keeps the name as typed.
+ */
+internal fun mimeForSaving(name: String): String {
+    val ext = name.substringAfterLast('.', "").lowercase()
+    return ext.takeIf { it.isNotEmpty() }?.let { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) } ?: "application/octet-stream"
+}
+
 class MainActivity : ComponentActivity() {
 
     private val app get() = application as OfficeApp
@@ -53,11 +64,27 @@ class MainActivity : ComponentActivity() {
         uris.forEach { open(it, OpenOrigin.PICKER, null) }
     }
 
-    private var pendingSaveAs: String? = null
-    private val createDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
-        val tabId = pendingSaveAs ?: return@registerForActivityResult
+    /** The tab being saved with "Save as", and the name suggested for it. */
+    private var pendingSaveAs: Pair<String, String>? = null
+    private val createDocument = registerForActivityResult(CreateTypedDocument()) { uri ->
+        val (tabId, suggested) = pendingSaveAs ?: return@registerForActivityResult
         pendingSaveAs = null
-        if (uri != null) lifecycleScope.launch { reportSave(app.tabs.saveAs(tabId, uri)) }
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val result = app.tabs.saveAs(tabId, uri)
+            val saved = app.tabs.tabs.value.firstOrNull { it.id == tabId }?.displayName
+            if (result == SaveResult.Saved && saved != null && saved != suggested) {
+                // The picker does not replace a file whose name is typed in: Android picks a free
+                // name instead. Say so, and how to replace a file.
+                Toast.makeText(
+                    this@MainActivity,
+                    "Saved as \"$saved\": \"$suggested\" is already there. To replace a file, tap it in the list when saving.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            } else {
+                reportSave(result)
+            }
+        }
     }
 
     /** A new file waiting for the user to pick where it goes (see [createNewFile]). */
@@ -88,7 +115,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // The activity may be recreated (e.g. a window resize) while the save picker is open.
-        pendingSaveAs = savedInstanceState?.getString(KEY_PENDING_SAVE_AS)
+        pendingSaveAs = savedInstanceState?.getStringArray(KEY_PENDING_SAVE_AS)?.let { it[0] to it[1] }
         pendingNewFile = savedInstanceState?.getStringArray(KEY_PENDING_NEW_FILE)?.let { NewFile(it[0], it[1], it[2].ifEmpty { null }) }
         setContent {
             val mode by app.settings.theme.collectAsState()
@@ -128,7 +155,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        pendingSaveAs?.let { outState.putString(KEY_PENDING_SAVE_AS, it) }
+        pendingSaveAs?.let { outState.putStringArray(KEY_PENDING_SAVE_AS, arrayOf(it.first, it.second)) }
         pendingNewFile?.let { outState.putStringArray(KEY_PENDING_NEW_FILE, arrayOf(it.name, it.mimeType, it.templateAsset.orEmpty())) }
     }
 
@@ -159,8 +186,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun launchSaveAs(tabId: String, suggestedName: String) {
-        pendingSaveAs = tabId
-        createDocument.launch(suggestedName)
+        pendingSaveAs = tabId to suggestedName
+        createDocument.launch(mimeForSaving(suggestedName) to suggestedName)
     }
 
     /**
