@@ -35,6 +35,15 @@ class Settings(context: Context) {
         prefs.edit().putBoolean(KEY_OFFICE_TIP, true).apply()
     }
 
+    /** How many times the tip on the long-press menu for selected text has been shown. */
+    private val _selectionTipCount = MutableStateFlow(prefs.getInt(KEY_SELECTION_TIP, 0))
+    val selectionTipCount: StateFlow<Int> = _selectionTipCount.asStateFlow()
+
+    fun countSelectionTip() {
+        _selectionTipCount.update { it + 1 }
+        prefs.edit().putInt(KEY_SELECTION_TIP, _selectionTipCount.value).apply()
+    }
+
     fun setTheme(mode: ThemeMode) {
         _theme.value = mode
         prefs.edit().putString(KEY_THEME, mode.name).apply()
@@ -63,5 +72,6 @@ class Settings(context: Context) {
         const val KEY_LIGHT_TABS = "lightTabs"
         // Renamed when the tip gained the long-press hint, so it shows once more.
         const val KEY_OFFICE_TIP = "officeTipSeen2"
+        const val KEY_SELECTION_TIP = "selectionTipCount"
     }
 }

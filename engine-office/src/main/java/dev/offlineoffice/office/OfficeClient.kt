@@ -69,6 +69,10 @@ class OfficeClient(context: Context) {
     private val _viewTaps = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val viewTaps: SharedFlow<Unit> = _viewTaps.asSharedFlow()
 
+    /** A double-tap or long-press selected text while editing; see [OfficeDocument.tapSelections]. */
+    private val _tapSelections = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val tapSelections: SharedFlow<Unit> = _tapSelections.asSharedFlow()
+
     /** Writer's live word count line, e.g. "Selected: 3 of 1,204 words, 17 of 6,880 characters". */
     private val _wordCount = MutableStateFlow<String?>(null)
     val wordCount: StateFlow<String?> = _wordCount.asStateFlow()
@@ -228,6 +232,7 @@ class OfficeClient(context: Context) {
             P.FOUND -> _found.tryEmit(msg.arg1)
             P.OPEN_LINK -> msg.data.getString(P.KEY_MESSAGE)?.let { _linkRequests.tryEmit(it) }
             P.VIEW_TAP -> _viewTaps.tryEmit(Unit)
+            P.TAP_SELECTION -> _tapSelections.tryEmit(Unit)
             P.WORD_COUNT -> _wordCount.value = msg.data.getString(P.KEY_MESSAGE)
             P.PAGE -> _page.value = msg.arg1 to msg.data.getInt(P.KEY_PAGES)
             P.SELECTION -> selections[msg.arg1]?.complete(msg.peekData()?.getString(P.KEY_MESSAGE))

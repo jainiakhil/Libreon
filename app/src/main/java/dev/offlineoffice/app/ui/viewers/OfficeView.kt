@@ -82,6 +82,24 @@ fun OfficeView(session: OfficeSession, onSave: () -> Unit, onReload: () -> Unit)
         }
     }
     LaunchedEffect(session) { session.findRequests.collect { findOpen = true } }
+    // The menu for selected text opens with a long-press on it, which isn't obvious; say so the
+    // first few times a tap selects text.
+    val appSettings = (LocalContext.current.applicationContext as OfficeApp).settings
+    var selectionHint by remember(document) { mutableStateOf(false) }
+    LaunchedEffect(document) {
+        document.tapSelections.collect {
+            if (!selectionHint && appSettings.selectionTipCount.value < SELECTION_TIP_TIMES) {
+                appSettings.countSelectionTip()
+                selectionHint = true
+            }
+        }
+    }
+    LaunchedEffect(selectionHint) {
+        if (selectionHint) {
+            delay(SELECTION_HINT_MS)
+            selectionHint = false
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         if (session.readOnly) {
@@ -117,6 +135,18 @@ fun OfficeView(session: OfficeSession, onSave: () -> Unit, onReload: () -> Unit)
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     TextButton(onClick = { editHint = false }) { Text("OK") }
+                }
+            }
+        }
+        if (selectionHint && state == OfficeClient.State.Ready) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Tip: long-press the selected text for more options, like copy, cut and paste.",
+                        Modifier.weight(1f).padding(vertical = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(onClick = { selectionHint = false }) { Text("OK") }
                 }
             }
         }
@@ -237,3 +267,5 @@ private fun OfficeFindBar(document: OfficeClient, onClose: () -> Unit) {
 }
 
 private const val EDIT_HINT_MS = 6_000L
+private const val SELECTION_HINT_MS = 8_000L
+private const val SELECTION_TIP_TIMES = 2

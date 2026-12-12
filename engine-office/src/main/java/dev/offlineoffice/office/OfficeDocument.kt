@@ -113,6 +113,10 @@ internal class OfficeDocument(private val context: Context, val file: File) {
     private val _viewTaps = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val viewTaps: SharedFlow<Unit> = _viewTaps.asSharedFlow()
 
+    /** A tap (double-tap or long-press) selected text while editing; the app may point out the menu. */
+    private val _tapSelections = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val tapSelections: SharedFlow<Unit> = _tapSelections.asSharedFlow()
+
     private var readOnly = false
 
     /** Starts loading. Progress and failures are reported through [state]. */
@@ -205,6 +209,7 @@ internal class OfficeDocument(private val context: Context, val file: File) {
             webView.post {
                 webView.evaluateJavascript(OPEN_LINKS_JS, null)
                 webView.evaluateJavascript(VIEW_TAPS_JS, null)
+                webView.evaluateJavascript(TAP_SELECTIONS_JS, null)
                 webView.evaluateJavascript(PAGE_JS, null)
                 webView.evaluateJavascript(BUTTON_TIPS_JS, null)
                 webView.evaluateJavascript(KEEP_CONNECTION_JS, null)
@@ -397,6 +402,10 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                 if (editing) webView.post { showKeyboard(userAsked = true) }
                 return false
             }
+            TAP_SELECTION -> {
+                _tapSelections.tryEmit(Unit)
+                return false
+            }
             VIEW_TAP -> {
                 // Give a tap on the pencil button time to switch to edit mode first.
                 if (!editing && !readOnly) webView.postDelayed({ if (!editing) _viewTaps.tryEmit(Unit) }, VIEW_TAP_SETTLE_MS)
@@ -505,6 +514,41 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                 }
                 return result;
               };
+            })();
+        """.trimIndent()
+
+        /** Front-end message (made up by [TAP_SELECTIONS_JS]): a tap selected text. */
+        const val TAP_SELECTION = "LIBREON_TAPSELECTION"
+
+        /**
+         * Reports when a double-tap or long-press on a Word document or slide selects text in edit
+         * mode (there was no selection when the finger went down, and there is one just after), so
+         * the app can say that a long-press on the selection opens the menu.
+         */
+        val TAP_SELECTIONS_JS = """
+            (function () {
+              if (window.__libreonTapSelections) return;
+              window.__libreonTapSelections = true;
+              const selected = () => {
+                const view = app.activeDocument && app.activeDocument.activeView;
+                return !!(view && view.hasTextSelection);
+              };
+              let before = true;
+              document.addEventListener('pointerdown', function (e) {
+                before = !e.isPrimary || selected();
+              }, true);
+              document.addEventListener('pointerup', function (e) {
+                if (before || e.pointerType !== 'touch') return;
+                const t = e.target;
+                if (!t || !t.closest || !t.closest('#document-container')) return;
+                if (t.closest('button, [role=button], .jsdialog, input, textarea')) return;
+                setTimeout(function () {
+                  const type = app.map.getDocType();
+                  if (app.map.isEditMode() && (type === 'text' || type === 'presentation') && selected()) {
+                    window.COOLMessageHandler.postMobileMessage('$TAP_SELECTION');
+                  }
+                }, 500);
+              }, true);
             })();
         """.trimIndent()
 

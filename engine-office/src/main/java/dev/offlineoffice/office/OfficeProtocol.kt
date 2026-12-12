@@ -49,6 +49,8 @@ internal object OfficeProtocol {
     const val VIEW_TAP = 112
     /** arg1: the page mostly on screen (from 1); data: [KEY_PAGES], the page count. Word only. */
     const val PAGE = 113
+    /** A double-tap or long-press selected text while editing. */
+    const val TAP_SELECTION = 114
 
     const val FIND_BACKWARD = 1
     const val FIND_ALL = 2
