@@ -550,6 +550,30 @@ internal class OfficeDocument(private val context: Context, val file: File) {
               };
               const inToolbar = (el) => !!(el && el.closest && el.closest(BUTTON) && !el.closest('#document-container, .jsdialog-window, #mobile-wizard-content, [id^=preview-img-part]'));
 
+              // Screen readers (issue #20). Buttons that show only a picture get the same names as
+              // their tips; each row of the menu and the Format and Insert panels becomes one
+              // button, so exploring by touch finds it (the page builds rows from plain boxes); and
+              // pictures and arrows inside buttons are kept out of the way.
+              const nameForScreenReaders = () => {
+                document.querySelectorAll('.unotoolbutton button, #toolbar-up button, #toolbar-down button').forEach((b) => {
+                  if ((b.getAttribute('aria-label') || '').trim()) return;
+                  const text = describe(b);
+                  if (text) b.setAttribute('aria-label', text);
+                });
+                document.querySelectorAll('#mobile-wizard-content .ui-header').forEach((row) => {
+                  if (row.getAttribute('role')) return;
+                  row.setAttribute('role', 'button');
+                  row.querySelectorAll('img, .sub-menu-arrow').forEach((i) => i.setAttribute('aria-hidden', 'true'));
+                });
+                const pencil = document.getElementById('mobile-edit-button-image');
+                if (pencil) pencil.setAttribute('aria-hidden', 'true');
+              };
+              let naming = 0;
+              new MutationObserver(() => {
+                if (!naming) naming = setTimeout(() => { naming = 0; nameForScreenReaders(); }, 250);
+              }).observe(document.body, { childList: true, subtree: true });
+              nameForScreenReaders();
+
               const tip = document.createElement('div');
               tip.id = 'libreon-tip';
               tip.setAttribute('role', 'status');
