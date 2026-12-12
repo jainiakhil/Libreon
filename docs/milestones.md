@@ -190,3 +190,14 @@ Requests from the first public posts (GitHub milestone *0.9.5*), all checked on 
 ## 1.0.1
 - **"The server has been disconnected" after reading for a while** (Word, Excel and PowerPoint). The page talks to the engine through Collabora's proxy socket, whose watchdog closes the connection when four messages are waiting and nothing has arrived for 30 seconds. With the engine inside the app, nothing arrives while the user just reads; the first action after that (usually the pencil) queued a few messages at once, the watchdog fired, and editing was dead until the document was reopened. While the connection is healthy (fewer than four messages waiting) the app now keeps the watchdog's "last heard from" time fresh, so only a really stuck engine still trips it. Reproduced on the emulator with 1.0.0 (open a document, wait a minute, tap the pencil); fixed in 1.0.1 with the same steps.
 - **Website:** the new promo video (24 s, made from real recordings of the app) replaces the old one and comes first in the posters strip.
+
+## 1.1.0
+The first round of feedback from the Google Play closed test.
+- **Long-press selects text while editing** (issue #19). In Word documents and presentations a long-press on unselected text selects the word (as a double-tap does), and the menu (copy, cut, paste…) opens only with a long-press on selected text. The first two times a tap selects text, a tip at the top says so.
+- **Save as no longer makes "file.docx (1)"** (issues #23, #29). The picker is given the file's real type, so a name clash becomes "name (1).docx", which other apps can open; when Android renames the file, the app says so.
+- **The keyboard comes up in Office documents** (issue #27, like #14). When the page asks for the keyboard the app asks Android for it too, and a keyboard button at the start of the bottom toolbar forces it up, even when the phone reports a physical keyboard.
+- **No crash when zooming far into a PDF** (issue #30). Zoom now stops where a page can still be laid out.
+- **Screen readers** (issue #20): the Format, Insert and Comments buttons are named, menu rows can be found by touch, and focus lands on the pencil button.
+- **PDF scroll handle** (issue #24): drag the handle on the right edge through long documents; it shows the page number while dragged.
+- **Ten PDF pens** (issue #25) for drawing and shapes, each with its own colour and thickness, kept between sessions.
+- **Speaker notes** (issue #26): a Notes button in presentations shows each slide's notes under the slides, to read in view mode and edit in edit mode. Empty notes say how to add them, and the pencil button moves above the panel.
