@@ -151,7 +151,9 @@ class PdfViewerState(
     val maxZoom: Float
         get() {
             val fit = fitScale.coerceAtLeast(0.001f)
-            val bySize = MAX_PAGE_PX / (maxOf(maxPageWidth, maxPageHeight) * fit)
+            val long = maxOf(maxPageWidth, maxPageHeight) * fit
+            val short = minOf(maxPageWidth, maxPageHeight) * fit
+            val bySize = minOf(MAX_PAGE_PX / long, MAX_PAGE_SHORT_PX / short)
             return minOf(MAX_PERCENT / 100f * actualScale / fit, bySize, PdfSession.MAX_ZOOM).coerceAtLeast(1f)
         }
 
@@ -560,8 +562,13 @@ class PdfViewerState(
         /** Highest zoom offered, in percent of true size. */
         const val MAX_PERCENT = 1600
 
-        /** Largest page size in pixels: layout sizes beyond 2^16 cannot be measured. */
+        /**
+         * Largest page size in pixels. A layout can be at most 65,535 pixels on its long side
+         * and 32,767 on its short side; a page past that crashed the app when zoomed far in
+         * (issue #30), so the zoom stops short of it.
+         */
         const val MAX_PAGE_PX = 60_000f
+        const val MAX_PAGE_SHORT_PX = 30_000f
 
         /** Zoom levels offered in the zoom menu, in percent of true size. */
         val ZOOM_PRESETS = listOf(50, 75, 100, 125, 150, 200, 400, 800, 1600)
