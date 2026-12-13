@@ -113,6 +113,14 @@ internal class OfficeDocument(private val context: Context, val file: File) {
     private val _viewTaps = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val viewTaps: SharedFlow<Unit> = _viewTaps.asSharedFlow()
 
+    /**
+     * The page needs keyboard focus (editing started, or the keyboard is wanted). The page lives in
+     * a window embedded in the app's, which on Android 13 and older only gets focus when the app
+     * focuses the view hosting it (issue #27).
+     */
+    private val _focusRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val focusRequests: SharedFlow<Unit> = _focusRequests.asSharedFlow()
+
     /** A tap (double-tap or long-press) selected text while editing; the app may point out the menu. */
     private val _tapSelections = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val tapSelections: SharedFlow<Unit> = _tapSelections.asSharedFlow()
@@ -303,9 +311,17 @@ internal class OfficeDocument(private val context: Context, val file: File) {
      * keyboard button: an explicit request, which Android honours more readily than an implicit one.
      */
     private fun showKeyboard(userAsked: Boolean = false) {
-        if (!webView.hasFocus()) webView.requestFocus()
-        context.getSystemService(InputMethodManager::class.java)
-            ?.showSoftInput(webView, if (userAsked) 0 else InputMethodManager.SHOW_IMPLICIT)
+        // Without window focus Android ignores the request, so ask the app for focus first, then
+        // ask for the keyboard again once focus has had time to arrive (issue #27).
+        _focusRequests.tryEmit(Unit)
+        val flags = if (userAsked) 0 else InputMethodManager.SHOW_IMPLICIT
+        val imm = context.getSystemService(InputMethodManager::class.java) ?: return
+        val show = {
+            if (!webView.hasFocus()) webView.requestFocus()
+            imm.showSoftInput(webView, flags)
+        }
+        show()
+        webView.postDelayed({ if (editing) show() }, KEYBOARD_RETRY_MS)
     }
 
     /** Engine to front-end: queue the message and have the page fetch the queue. */
@@ -391,8 +407,12 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                 if (numbers.size == 2 && numbers[1] > 0) _page.value = numbers[0].coerceIn(1, numbers[1]) to numbers[1]
                 return false
             }
-            "EDITMODE" -> editing = message.substringAfter(' ', "").trim() == "on"
+            "EDITMODE" -> {
+                editing = message.substringAfter(' ', "").trim() == "on"
+                if (editing) _focusRequests.tryEmit(Unit)
+            }
             SHOW_KEYBOARD -> {
+                if (editing) _focusRequests.tryEmit(Unit)
                 if (editing && !bridge.hardwareKeyboard) webView.post { showKeyboard() }
                 return false
             }
@@ -519,6 +539,9 @@ internal class OfficeDocument(private val context: Context, val file: File) {
 
         /** Front-end message (made up by [TAP_SELECTIONS_JS]): a tap selected text. */
         const val TAP_SELECTION = "LIBREON_TAPSELECTION"
+
+        /** How long after asking the app for focus to ask for the keyboard again. */
+        const val KEYBOARD_RETRY_MS = 300L
 
         /**
          * Reports when a double-tap or long-press on a Word document or slide selects text in edit

@@ -51,6 +51,8 @@ internal object OfficeProtocol {
     const val PAGE = 113
     /** A double-tap or long-press selected text while editing. */
     const val TAP_SELECTION = 114
+    /** The page wants keyboard focus: the app focuses the surface that shows it (see [OfficeDocument.focusRequests]). */
+    const val FOCUS = 115
 
     const val FIND_BACKWARD = 1
     const val FIND_ALL = 2

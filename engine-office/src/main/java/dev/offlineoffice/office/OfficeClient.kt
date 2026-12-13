@@ -136,6 +136,22 @@ class OfficeClient(context: Context) {
         })
     }
 
+    /**
+     * Gives the page keyboard focus. The page is a window of the engine process embedded in our
+     * surface; up to Android 13, Android gives such a window focus only when the view hosting it
+     * is focused (tapping it does nothing), and without focus the keyboard never shows (issue #27).
+     * Android 14 and later also focus it on a tap.
+     */
+    private fun focusSurface() {
+        val view = surfaceView ?: return
+        // Leave focus with a text field of the app's own, such as the find bar.
+        val focused = view.rootView.findFocus()
+        if (focused != null && focused !== view && focused.onCheckIsTextEditor()) return
+        view.isFocusable = true
+        view.isFocusableInTouchMode = true
+        if (!view.isFocused) view.requestFocus()
+    }
+
     fun resize(view: SurfaceView, width: Int, height: Int) {
         if (view === surfaceView) send(P.RESIZE, width, height)
     }
@@ -220,7 +236,9 @@ class OfficeClient(context: Context) {
                 // BundleCompat: Bundle.getParcelable(key, Class) only exists on Android 13+ (issue #15).
                 val surface = BundleCompat.getParcelable(msg.data, P.KEY_SURFACE, SurfacePackage::class.java) ?: return
                 surfaceView?.setChildSurfacePackage(surface)
+                focusSurface()
             }
+            P.FOCUS -> focusSurface()
             P.STATE -> _state.value = when (msg.arg1) {
                 P.STATE_READY -> State.Ready
                 P.STATE_FAILED -> State.Failed(msg.data.getString(P.KEY_MESSAGE) ?: "The document could not be opened")
