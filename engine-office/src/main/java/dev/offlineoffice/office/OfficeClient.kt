@@ -8,6 +8,7 @@ import android.content.ServiceConnection
 import android.content.res.Configuration
 import android.hardware.input.InputManager
 import android.view.InputDevice
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -15,6 +16,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
+import android.os.SystemClock
 import android.view.SurfaceControlViewHost.SurfacePackage
 import androidx.core.os.BundleCompat
 import android.view.SurfaceView
@@ -141,6 +143,10 @@ class OfficeClient(context: Context) {
      * surface; up to Android 13, Android gives such a window focus only when the view hosting it
      * is focused (tapping it does nothing), and without focus the keyboard never shows (issue #27).
      * Android 14 and later also focus it on a tap.
+     *
+     * The window gets focus only when the view's focus changes, so a view that is already focused
+     * (before the page's surface arrived, or after a tap on the app's own bars took window focus
+     * back) is unfocused and focused again on Android 13 and older.
      */
     private fun focusSurface() {
         val view = surfaceView ?: return
@@ -149,8 +155,19 @@ class OfficeClient(context: Context) {
         if (focused != null && focused !== view && focused.onCheckIsTextEditor()) return
         view.isFocusable = true
         view.isFocusableInTouchMode = true
-        if (!view.isFocused) view.requestFocus()
+        if (!view.isFocused) {
+            view.requestFocus()
+        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // Not again within moments, in case the page asks for the keyboard as it regains focus.
+            val now = SystemClock.uptimeMillis()
+            if (now - lastRefocus < REFOCUS_GAP_MS) return
+            lastRefocus = now
+            view.clearFocus()
+            view.requestFocus()
+        }
     }
+
+    private var lastRefocus = 0L
 
     fun resize(view: SurfaceView, width: Int, height: Int) {
         if (view === surfaceView) send(P.RESIZE, width, height)
@@ -277,6 +294,7 @@ class OfficeClient(context: Context) {
     }
 
     private companion object {
+        const val REFOCUS_GAP_MS = 500L
         const val START_TIMEOUT_MS = 20_000L
         const val SAVE_TIMEOUT_MS = 130_000L
         const val SELECTION_TIMEOUT_MS = 15_000L
