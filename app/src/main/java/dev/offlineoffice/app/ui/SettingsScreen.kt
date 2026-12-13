@@ -114,6 +114,9 @@ fun SettingsScreen(settings: Settings, onLicenses: () -> Unit, onDismiss: () -> 
                     trailingContent = { Switch(checked = tabBar, onCheckedChange = null) },
                 )
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                SectionTitle("Fonts")
+                FontSettings()
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 SectionTitle("Tips")
                 ListItem(
                     modifier = Modifier.selectable(selected = false, role = Role.Button) {
