@@ -146,7 +146,8 @@ class OfficeClient(context: Context) {
      *
      * The window gets focus only when the view's focus changes, so a view that is already focused
      * (before the page's surface arrived, or after a tap on the app's own bars took window focus
-     * back) is unfocused and focused again on Android 13 and older.
+     * back) is unfocused and focused again on Android 13 and older, but only while our own window
+     * has window focus, which means the page doesn't.
      */
     private fun focusSurface() {
         val view = surfaceView ?: return
@@ -157,7 +158,10 @@ class OfficeClient(context: Context) {
         view.isFocusableInTouchMode = true
         if (!view.isFocused) {
             view.requestFocus()
-        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE && view.hasWindowFocus()) {
+            // While the page has focus our window doesn't, and then the toggle would only take
+            // focus away from the page: the keyboard hid and came back, and the layout jumped,
+            // each time the page asked for the keyboard while typing (issue #32).
             // Not again within moments, in case the page asks for the keyboard as it regains focus.
             val now = SystemClock.uptimeMillis()
             if (now - lastRefocus < REFOCUS_GAP_MS) return
