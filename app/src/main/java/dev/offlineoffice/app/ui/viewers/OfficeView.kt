@@ -3,6 +3,7 @@ package dev.offlineoffice.app.ui.viewers
 
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.children
 import androidx.core.view.isVisible
 import dev.offlineoffice.app.OfficeApp
 import dev.offlineoffice.app.doc.DocumentKind
@@ -156,20 +158,25 @@ fun OfficeView(session: OfficeSession, onSave: () -> Unit, onReload: () -> Unit)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             AndroidView(
                 factory = { context ->
-                    SurfaceView(context).apply {
-                        // Above our window, so touches (and with them focus and the keyboard) reach the page.
-                        setZOrderOnTop(true)
-                        holder.addCallback(object : SurfaceHolder.Callback {
-                            override fun surfaceCreated(holder: SurfaceHolder) = document.attach(this@apply)
-                            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) =
-                                document.resize(this@apply, width, height)
-                            override fun surfaceDestroyed(holder: SurfaceHolder) = document.detach(this@apply)
-                        })
+                    FrameLayout(context).apply {
+                        // Android 12: takes the on-screen keyboard for the page (issue #33).
+                        document.keyboardRelay(context)?.let { addView(it, FrameLayout.LayoutParams(1, 1)) }
+                        addView(SurfaceView(context).apply {
+                            // Above our window, so touches (and with them focus and the keyboard) reach the page.
+                            setZOrderOnTop(true)
+                            holder.addCallback(object : SurfaceHolder.Callback {
+                                override fun surfaceCreated(holder: SurfaceHolder) = document.attach(this@apply)
+                                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) =
+                                    document.resize(this@apply, width, height)
+                                override fun surfaceDestroyed(holder: SurfaceHolder) = document.detach(this@apply)
+                            })
+                        }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                     }
                 },
                 // The surface is drawn above everything of ours, so it stays transparent while the
                 // page loads (letting the progress indicator show) and goes away if the engine fails.
-                update = { view ->
+                update = { frame ->
+                    val view = frame.children.first { it is SurfaceView }
                     view.alpha = if (state == OfficeClient.State.Ready) 1f else 0f
                     view.isVisible = state !is OfficeClient.State.Failed
                 },

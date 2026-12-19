@@ -53,6 +53,9 @@ class OfficeService : Service() {
             P.FIND_CLEAR -> document?.clearFind()
             P.GET_SELECTION -> selection(msg.arg1)
             P.EXPORT_PDF -> exportPdf(msg.arg1, File(checkNotNull(msg.data.getString(P.KEY_PATH))))
+            P.IME_TEXT -> msg.data.getString(P.KEY_MESSAGE)?.let { document?.relayText(it) }
+            P.IME_DELETE -> document?.relayDelete(msg.arg1)
+            P.IME_KEY -> msg.data.getString(P.KEY_MESSAGE)?.let { document?.relayKey(it, msg.arg1) }
         }
     }
 
@@ -76,6 +79,16 @@ class OfficeService : Service() {
         scope.launch { doc.viewTaps.collect { send(P.VIEW_TAP) } }
         scope.launch { doc.tapSelections.collect { send(P.TAP_SELECTION) } }
         scope.launch { doc.focusRequests.collect { send(P.FOCUS) } }
+        scope.launch {
+            doc.relayRequests.collect {
+                when (it) {
+                    OfficeDocument.Relay.SHOW -> send(P.IME_SHOW)
+                    OfficeDocument.Relay.SHOW_ASKED -> send(P.IME_SHOW, arg1 = 1)
+                    OfficeDocument.Relay.HIDE -> send(P.IME_HIDE)
+                    OfficeDocument.Relay.RESET -> send(P.IME_RESET)
+                }
+            }
+        }
         scope.launch { doc.searchResults.collect { send(P.FOUND, arg1 = it) } }
         scope.launch { doc.wordCount.collect { if (it != null) send(P.WORD_COUNT, data = messageBundle(it)) } }
         scope.launch {
@@ -97,6 +110,7 @@ class OfficeService : Service() {
     private fun attach(data: Bundle, width: Int, height: Int) {
         val doc = document ?: return
         doc.hardwareKeyboard = data.getBoolean(P.KEY_KEYBOARD)
+        doc.keyboardRelay = data.getBoolean(P.KEY_RELAY)
         val token = data.getBinder(P.KEY_HOST_TOKEN)
         val displayId = data.getInt(P.KEY_DISPLAY)
         try {

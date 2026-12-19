@@ -6,7 +6,7 @@ internal object OfficeProtocol {
     // Client to service
     /** Data: [KEY_PATH], [KEY_DARK], [KEY_READ_ONLY]. `replyTo` receives every service message. */
     const val OPEN = 1
-    /** Data: [KEY_HOST_TOKEN], [KEY_DISPLAY], [KEY_KEYBOARD]; arg1/arg2: width/height. */
+    /** Data: [KEY_HOST_TOKEN], [KEY_DISPLAY], [KEY_KEYBOARD], [KEY_RELAY]; arg1/arg2: width/height. */
     const val ATTACH = 2
     /** arg1/arg2: width/height. */
     const val RESIZE = 3
@@ -22,6 +22,12 @@ internal object OfficeProtocol {
     const val GET_SELECTION = 9
     /** Data: [KEY_PATH], the PDF to write; arg1: request id. */
     const val EXPORT_PDF = 11
+    /** Keyboard relay (see [KeyboardRelay]): data: [KEY_MESSAGE], text typed at the cursor. */
+    const val IME_TEXT = 12
+    /** Keyboard relay: arg1: characters to delete before the cursor. */
+    const val IME_DELETE = 13
+    /** Keyboard relay: data: [KEY_MESSAGE], the name of a key in the front-end's `UNOKey` table; arg1: [KeyboardRelay] modifier flags. */
+    const val IME_KEY = 14
 
     // Service to client
     /** arg1: the service's pid. */
@@ -53,6 +59,12 @@ internal object OfficeProtocol {
     const val TAP_SELECTION = 114
     /** The page wants keyboard focus: the app focuses the surface that shows it (see [OfficeDocument.focusRequests]). */
     const val FOCUS = 115
+    /** Keyboard relay: the page wants the on-screen keyboard; arg1: 1 when the user asked for it (the keyboard button). */
+    const val IME_SHOW = 116
+    /** Keyboard relay: editing ended, so the keyboard can go. */
+    const val IME_HIDE = 117
+    /** Keyboard relay: the user touched the page, so the text cursor may have moved. */
+    const val IME_RESET = 118
 
     const val FIND_BACKWARD = 1
     const val FIND_ALL = 2
@@ -67,6 +79,8 @@ internal object OfficeProtocol {
     const val KEY_HOST_TOKEN = "hostToken"
     const val KEY_DISPLAY = "display"
     const val KEY_KEYBOARD = "keyboard"
+    /** The app relays the on-screen keyboard's typing (Android 12, see [KeyboardRelay]). */
+    const val KEY_RELAY = "relay"
     const val KEY_SURFACE = "surface"
     const val KEY_MESSAGE = "message"
     const val KEY_PAGES = "pages"

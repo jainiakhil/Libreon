@@ -121,6 +121,34 @@ internal class OfficeDocument(private val context: Context, val file: File) {
     private val _focusRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val focusRequests: SharedFlow<Unit> = _focusRequests.asSharedFlow()
 
+    /** What the app's keyboard relay should do; see [keyboardRelay]. */
+    enum class Relay { SHOW, SHOW_ASKED, HIDE, RESET }
+
+    private val _relayRequests = MutableSharedFlow<Relay>(extraBufferCapacity = 8)
+    val relayRequests: SharedFlow<Relay> = _relayRequests.asSharedFlow()
+
+    /**
+     * The app takes the on-screen keyboard for the page and passes the typing on (Android 12,
+     * where the page can't have the keyboard: see the app side's `KeyboardRelay`, issue #33).
+     * Typing then arrives through [relayText], [relayDelete] and [relayKey].
+     */
+    @Volatile var keyboardRelay = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (value && _state.value == State.Ready) webView.post { webView.evaluateJavascript(RELAY_JS, null) }
+        }
+
+    fun relayText(text: String) = relayJs("libreonIme.text(${JSONObject.quote(text)})")
+
+    fun relayDelete(count: Int) = relayJs("libreonIme.remove($count)")
+
+    fun relayKey(name: String, modifiers: Int) = relayJs("libreonIme.key(${JSONObject.quote(name)}, $modifiers)")
+
+    private fun relayJs(call: String) = webView.post {
+        webView.evaluateJavascript("if (window.libreonIme && app.map && app.map.isEditMode()) $call;", null)
+    }
+
     /** A tap (double-tap or long-press) selected text while editing; the app may point out the menu. */
     private val _tapSelections = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val tapSelections: SharedFlow<Unit> = _tapSelections.asSharedFlow()
@@ -223,6 +251,7 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                 webView.evaluateJavascript(KEEP_CONNECTION_JS, null)
                 webView.evaluateJavascript(LONG_PRESS_SELECTS_JS, null)
                 webView.evaluateJavascript(SHOW_KEYBOARD_JS, null)
+                if (keyboardRelay) webView.evaluateJavascript(RELAY_JS, null)
                 // The value may have changed while the page loaded.
                 webView.evaluateJavascript("if (window.keyboard) window.keyboard.hardwareKeyboardAttached = ${bridge.hardwareKeyboard};", null)
             }
@@ -280,6 +309,8 @@ internal class OfficeDocument(private val context: Context, val file: File) {
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouch(v: View, event: MotionEvent): Boolean {
             if (synthesizing) return false
+            // A touch can move the text cursor, away from where the relay's typing would go.
+            if (event.actionMasked == MotionEvent.ACTION_UP && keyboardRelay) _relayRequests.tryEmit(Relay.RESET)
             if (event.actionMasked == MotionEvent.ACTION_DOWN) pressedAt = null
             detector.onTouchEvent(event)
             val at = pressedAt
@@ -410,16 +441,25 @@ internal class OfficeDocument(private val context: Context, val file: File) {
             "EDITMODE" -> {
                 editing = message.substringAfter(' ', "").trim() == "on"
                 if (editing) _focusRequests.tryEmit(Unit)
+                if (!editing && keyboardRelay) _relayRequests.tryEmit(Relay.HIDE)
             }
             SHOW_KEYBOARD -> {
                 if (editing) _focusRequests.tryEmit(Unit)
-                if (editing && !bridge.hardwareKeyboard) webView.post { showKeyboard() }
+                if (editing && !bridge.hardwareKeyboard) {
+                    if (keyboardRelay) _relayRequests.tryEmit(Relay.SHOW) else webView.post { showKeyboard() }
+                }
+                return false
+            }
+            RELAY_FIELD -> {
+                if (keyboardRelay && editing) _relayRequests.tryEmit(Relay.SHOW)
                 return false
             }
             // The keyboard button: no physical keyboard check, in case the phone reports one it
             // doesn't have (#14) or the page never asks (#27).
             FORCE_KEYBOARD -> {
-                if (editing) webView.post { showKeyboard(userAsked = true) }
+                if (editing) {
+                    if (keyboardRelay) _relayRequests.tryEmit(Relay.SHOW_ASKED) else webView.post { showKeyboard(userAsked = true) }
+                }
                 return false
             }
             TAP_SELECTION -> {
@@ -468,6 +508,67 @@ internal class OfficeDocument(private val context: Context, val file: File) {
 
         /** Front-end message (made up by [SHOW_KEYBOARD_JS]): the page wants to be typed in. */
         const val SHOW_KEYBOARD = "LIBREON_SHOWKEYBOARD"
+
+        /** Front-end message (made up by [RELAY_JS]): a text field of the page itself was focused. */
+        const val RELAY_FIELD = "LIBREON_RELAYFIELD"
+
+        /**
+         * Typing relayed by the app (see [keyboardRelay]): into a text field of the page itself
+         * (find, dialogs) when one has focus, otherwise into the document at its cursor, the way
+         * the front-end's own text box sends typing to the engine.
+         */
+        val RELAY_JS = """
+            (function () {
+              if (window.libreonIme) return;
+              const field = () => {
+                const a = document.activeElement;
+                const box = app.map && app.map._textInput && app.map._textInput._textArea;
+                if (!a || a === box) return null;
+                if (a.tagName === 'TEXTAREA' || a.isContentEditable) return a;
+                if (a.tagName === 'INPUT' && /^(text|search|email|url|tel|number|password)?${'$'}/.test(a.getAttribute('type') || '')) return a;
+                return null;
+              };
+              const press = (f, key, code) => {
+                for (const type of ['keydown', 'keypress', 'keyup']) {
+                  f.dispatchEvent(new KeyboardEvent(type, { key: key, code: code, keyCode: key === 'Enter' ? 13 : 0, which: key === 'Enter' ? 13 : 0, bubbles: true, cancelable: true }));
+                }
+              };
+              const input = () => app.map._textInput;
+              window.libreonIme = {
+                text(t) {
+                  const f = field();
+                  if (!f) { input()._sendText(t); return; }
+                  const lines = t.split('\n');
+                  lines.forEach((line, i) => {
+                    if (i > 0) press(f, 'Enter', 'Enter');
+                    if (line) document.execCommand('insertText', false, line);
+                  });
+                },
+                remove(n) {
+                  if (field()) { for (let i = 0; i < n; i++) document.execCommand('delete'); return; }
+                  input()._removeTextContent(n, 0);
+                },
+                key(name, mods) {
+                  const f = field();
+                  if (f) {
+                    if (name === 'RETURN') press(f, 'Enter', 'Enter');
+                    else if (name === 'ESCAPE') press(f, 'Escape', 'Escape');
+                    else if (name === 'DELETE') document.execCommand('forwardDelete');
+                    return;
+                  }
+                  const code = window.UNOKey && UNOKey[name];
+                  if (code === undefined) return;
+                  const m = app.UNOModifier;
+                  const key = code | ((mods & 1) ? m.SHIFT : 0) | ((mods & 2) ? m.CTRL : 0) | ((mods & 4) ? m.ALT : 0);
+                  input()._sendKeyEvent(0, key, 'input');
+                  input()._sendKeyEvent(0, key, 'up');
+                },
+              };
+              document.addEventListener('focusin', () => {
+                if (field()) window.COOLMessageHandler.postMobileMessage('$RELAY_FIELD');
+              }, true);
+            })();
+        """.trimIndent()
 
         /** Front-end message (made up by [KEYBOARD_BUTTON_JS]): the keyboard button was tapped. */
         const val FORCE_KEYBOARD = "LIBREON_FORCEKEYBOARD"

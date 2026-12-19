@@ -20,6 +20,7 @@ import android.os.SystemClock
 import android.view.SurfaceControlViewHost.SurfacePackage
 import androidx.core.os.BundleCompat
 import android.view.SurfaceView
+import android.view.View
 import dev.offlineoffice.office.OfficeProtocol as P
 import java.io.File
 import java.io.IOException
@@ -96,6 +97,7 @@ class OfficeClient(context: Context) {
     private val opened = CompletableDeferred<Unit>()
     private val died = CompletableDeferred<Unit>()
     private var surfaceView: SurfaceView? = null
+    private var relay: KeyboardRelay? = null
     private var nextSaveId = 0
     private val saves = mutableMapOf<Int, CompletableDeferred<String?>>()
     private val selections = mutableMapOf<Int, CompletableDeferred<String?>>()
@@ -128,6 +130,20 @@ class OfficeClient(context: Context) {
         withTimeout(START_TIMEOUT_MS) { opened.await() }
     }
 
+    /**
+     * On Android 12, a view to place next to the page's surface (any size, it draws nothing) that
+     * takes the on-screen keyboard for the page; null where the page can have the keyboard itself.
+     * See [KeyboardRelay] (issue #33).
+     */
+    fun keyboardRelay(context: Context): View? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU || hasHardwareKeyboard(context)) return null
+        return KeyboardRelay(context, object : KeyboardRelay.Sink {
+            override fun text(text: String) = send(P.IME_TEXT, data = Bundle().apply { putString(P.KEY_MESSAGE, text) })
+            override fun delete(count: Int) = send(P.IME_DELETE, count)
+            override fun key(name: String, modifiers: Int) = send(P.IME_KEY, modifiers, data = Bundle().apply { putString(P.KEY_MESSAGE, name) })
+        }).also { relay = it }
+    }
+
     /** Shows the page in [view]; call once its surface exists. */
     fun attach(view: SurfaceView) {
         surfaceView = view
@@ -135,6 +151,7 @@ class OfficeClient(context: Context) {
             putBinder(P.KEY_HOST_TOKEN, view.hostToken)
             putInt(P.KEY_DISPLAY, view.display.displayId)
             putBoolean(P.KEY_KEYBOARD, hasHardwareKeyboard(view.context))
+            putBoolean(P.KEY_RELAY, relay?.isAttachedToWindow == true)
         })
     }
 
@@ -151,6 +168,8 @@ class OfficeClient(context: Context) {
      */
     private fun focusSurface() {
         val view = surfaceView ?: return
+        // The relay has the keyboard; focusing the page would take the keyboard from it.
+        if (relay?.isAttachedToWindow == true) return
         // Leave focus with a text field of the app's own, such as the find bar.
         val focused = view.rootView.findFocus()
         if (focused != null && focused !== view && focused.onCheckIsTextEditor()) return
@@ -183,6 +202,7 @@ class OfficeClient(context: Context) {
     fun detach(view: SurfaceView) {
         if (view !== surfaceView) return
         surfaceView = null
+        relay?.hide()
         send(P.DETACH)
     }
 
@@ -241,6 +261,7 @@ class OfficeClient(context: Context) {
         if (closing) return@withContext
         closing = true
         surfaceView = null
+        relay = null
         if (bound) runCatching { app.unbindService(connection) }
         bound = false
         if (pid > 0) Process.killProcess(pid)
@@ -260,6 +281,9 @@ class OfficeClient(context: Context) {
                 focusSurface()
             }
             P.FOCUS -> focusSurface()
+            P.IME_SHOW -> relay?.takeIf { it.isAttachedToWindow }?.show(userAsked = msg.arg1 == 1)
+            P.IME_HIDE -> relay?.hide()
+            P.IME_RESET -> relay?.reset()
             P.STATE -> _state.value = when (msg.arg1) {
                 P.STATE_READY -> State.Ready
                 P.STATE_FAILED -> State.Failed(msg.data.getString(P.KEY_MESSAGE) ?: "The document could not be opened")
