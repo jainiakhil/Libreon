@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,13 +28,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -106,17 +110,18 @@ fun MarkBox(state: PdfViewerState, mark: PdfMark, scale: Float, selected: Boolea
                         fontFamily = FontFamily.SansSerif,
                         color = Color(mark.argb),
                     ),
+                    cursorBrush = SolidColor(Color(mark.argb)),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { state.commitMark(current) }),
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (mark.cover) Modifier.background(Color.White) else Modifier)
-                        .background(Color(0x22448AFF))
+                        // The chosen background as it will look, or a light tint while there is none.
+                        .background(mark.background?.let { Color(it) } ?: Color(0x22448AFF))
                         .focusRequester(focus),
                 )
             } else {
                 Canvas(Modifier.fillMaxSize().semantics { contentDescription = mark.text.ifEmpty { "Text mark" } }) {
-                    if (mark.cover) drawRect(Color.White)
+                    mark.background?.let { drawRect(Color(it)) }
                     textPaint.color = mark.argb
                     textPaint.textSize = MarkGeometry.fontSizeFor(mark.rect) * scale
                     val baseline = (MarkGeometry.baselineFor(mark.rect) - mark.rect.top) * scale
@@ -162,8 +167,8 @@ fun MarkBox(state: PdfViewerState, mark: PdfMark, scale: Float, selected: Boolea
                     val resized = when (m) {
                         is PdfMark.Text -> {
                             val grown = MarkGeometry.resize(m.rect, 0f, drag.y / scale, aspect = null)
-                            // A white background can also be stretched sideways, over longer old text.
-                            val stretched = if (m.cover) m.copy(minWidth = (m.rect.width + drag.x / scale).coerceAtLeast(0f)) else m
+                            // A background can also be stretched sideways, over longer old text.
+                            val stretched = if (m.background != null) m.copy(minWidth = (m.rect.width + drag.x / scale).coerceAtLeast(0f)) else m
                             val fitted = grown.copy(right = grown.left + PdfViewerState.textMarkWidth(stretched, m.text, grown))
                             if (fitted.right <= size.width && fitted.bottom <= size.height) state.updateMark(stretched.moved(fitted))
                             return@detectDragGestures
@@ -193,6 +198,15 @@ fun MarkBox(state: PdfViewerState, mark: PdfMark, scale: Float, selected: Boolea
         )
     }
 
+    var choosingBackground by remember(mark.id) { mutableStateOf(false) }
+    if (choosingBackground && mark is PdfMark.Text) {
+        BackgroundDialog(
+            mark.background,
+            onPick = { choosingBackground = false; state.setTextBackground(current as PdfMark.Text, it) },
+            onDismiss = { choosingBackground = false },
+        )
+    }
+
     // Action bar above the mark (below it near the top of the page).
     val barHeight = with(density) { 48.dp.toPx() }
     val barY = if (r.top > barHeight + handle) r.top - barHeight - handle / 2 else r.bottom + handle / 2
@@ -214,13 +228,11 @@ fun MarkBox(state: PdfViewerState, mark: PdfMark, scale: Float, selected: Boolea
             TextButton(onClick = { state.deleteMark(current) }) { Text("Delete") }
             if (mark is PdfMark.Text) {
                 TextButton(
-                    onClick = { state.setTextCover(mark, !mark.cover) },
-                    modifier = Modifier.semantics {
-                        role = Role.Checkbox
-                        stateDescription = if (mark.cover) "Checked" else "Not checked"
-                    },
+                    onClick = { choosingBackground = true },
+                    modifier = Modifier.semantics { stateDescription = TextBackground.nameOf(mark.background) },
                 ) {
-                    Text(if (mark.cover) "☑ White background" else "☐ White background")
+                    BackgroundDot(mark.background, Modifier.padding(end = 8.dp).size(20.dp))
+                    Text("Background")
                 }
             }
             if (mark is PdfMark.Signature) {

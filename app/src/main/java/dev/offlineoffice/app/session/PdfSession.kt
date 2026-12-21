@@ -386,7 +386,8 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
             when (mark) {
                 is PdfMark.Text -> doc.insertText(
                     mark.page, mark.text, mark.rect.left, MarkGeometry.baselineFor(mark.rect),
-                    MarkGeometry.fontSizeFor(mark.rect), mark.argb, mark.rect.takeIf { mark.cover },
+                    MarkGeometry.fontSizeFor(mark.rect), mark.argb,
+                    mark.rect.takeIf { mark.background != null }, mark.background ?: 0,
                 )
                 is PdfMark.Symbol -> doc.insertPath(
                     mark.page, MarkGeometry.symbolPoints(mark.rect, mark.cross), MarkGeometry.symbolStroke(mark.rect), mark.argb,

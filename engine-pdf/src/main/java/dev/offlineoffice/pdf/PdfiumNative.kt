@@ -69,8 +69,9 @@ internal object PdfiumNative {
         baseline: Float,
         fontSize: Float,
         color: Int,
-        /** [l, t, r, b] to paint white under the text, or null. */
+        /** [l, t, r, b] to paint in [coverColor] under the text, or null. */
         cover: FloatArray?,
+        coverColor: Int,
     ): Boolean
 
     @JvmStatic external fun insertPath(handle: Long, index: Int, points: FloatArray, width: Float, color: Int): Boolean

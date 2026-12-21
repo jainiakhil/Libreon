@@ -304,7 +304,7 @@ class PdfViewerState(
             }
             PlaceTool.TEXT -> {
                 val h = DEFAULT_FONT_PT * MarkGeometry.TEXT_LINE_FACTOR
-                PdfMark.Text(session.nextMarkId(), page, MarkGeometry.centredRect(x, y, textWidthPts("", DEFAULT_FONT_PT), h, size.width, size.height), "", INK, cover = coverText)
+                PdfMark.Text(session.nextMarkId(), page, MarkGeometry.centredRect(x, y, textWidthPts("", DEFAULT_FONT_PT), h, size.width, size.height), "", TextBackground.inkOn(textBackground), textBackground)
             }
             PlaceTool.CHECK, PlaceTool.CROSS -> PdfMark.Symbol(
                 session.nextMarkId(), page,
@@ -336,20 +336,18 @@ class PdfViewerState(
 
     fun updateMark(mark: PdfMark) = session.putMark(mark)
 
-    /** Whether the next added text starts with a white background: the last choice made. */
-    private var coverText = false
-    private var coverExplained = false
+    /** The background the next added text starts with: the last one chosen. */
+    private var textBackground: Int? = null
 
-    /** Turns the white background behind an added text on or off. */
-    fun setTextCover(mark: PdfMark.Text, cover: Boolean) {
-        coverText = cover
-        val changed = mark.copy(cover = cover, minWidth = 0f)
+    /** Puts [background] behind an added text, or takes it away with null. The text stays readable on it. */
+    fun setTextBackground(mark: PdfMark.Text, background: Int?) {
+        textBackground = background
+        val changed = mark.copy(
+            background = background, argb = TextBackground.inkOn(background),
+            minWidth = if (background == null) 0f else mark.minWidth,
+        )
         val right = (mark.rect.left + textMarkWidth(changed, mark.text, mark.rect)).coerceAtMost(session.pageSizes[mark.page].width)
         updateMark(changed.moved(mark.rect.copy(right = right)))
-        if (cover && !coverExplained) {
-            coverExplained = true
-            onMessage("Drag the corner to cover more. What's underneath is hidden, not removed from the file.")
-        }
     }
 
     fun deleteMark(mark: PdfMark) {
@@ -627,8 +625,8 @@ class PdfViewerState(
             return maxOf(measurePaint.measureText(text) + fontSize * 0.5f, fontSize * 4)
         }
 
-        /** Width of [mark] holding [text] at the height of [rect]; a stretched white background keeps its width. */
+        /** Width of [mark] holding [text] at the height of [rect]; a stretched background keeps its width. */
         fun textMarkWidth(mark: PdfMark.Text, text: String, rect: PageRect): Float =
-            maxOf(textWidthPts(text, MarkGeometry.fontSizeFor(rect)), if (mark.cover) mark.minWidth else 0f)
+            maxOf(textWidthPts(text, MarkGeometry.fontSizeFor(rect)), if (mark.background != null) mark.minWidth else 0f)
     }
 }

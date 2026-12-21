@@ -198,12 +198,15 @@ class PdfDocument private constructor(private var handle: Long) : Closeable {
 
     /**
      * Writes Helvetica text into the page content, starting at ([x], [baseline]). [cover] is
-     * painted white first; what it hides stays in the file.
+     * painted in [coverArgb] first; what it hides stays in the file.
      */
-    fun insertText(index: Int, text: String, x: Float, baseline: Float, fontSize: Float, argb: Int, cover: PageRect? = null): Boolean =
+    fun insertText(
+        index: Int, text: String, x: Float, baseline: Float, fontSize: Float, argb: Int,
+        cover: PageRect? = null, coverArgb: Int = 0xFFFFFFFF.toInt(),
+    ): Boolean =
         PdfiumNative.insertText(
             checkOpen(), index, text, x, baseline, fontSize, argb,
-            cover?.let { floatArrayOf(it.left, it.top, it.right, it.bottom) },
+            cover?.let { floatArrayOf(it.left, it.top, it.right, it.bottom) }, coverArgb,
         )
 
     /** Strokes polylines into the page content; a NaN pair in [points] starts a new line. */

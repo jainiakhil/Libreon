@@ -754,11 +754,12 @@ Java_dev_offlineoffice_pdf_PdfiumNative_insertImage(JNIEnv* env, jclass, jlong h
 
 // Writes text in standard Helvetica into the page content. (x, baseline) is the start of the
 // baseline in display points; color is 0xAARRGGBB. With `cover` ({l, t, r, b} display points)
-// a white rectangle is painted there first, hiding (not removing) what the page shows.
+// a rectangle in `coverColor` is painted there first, hiding (not removing) what the page shows.
 JNIEXPORT jboolean JNICALL
 Java_dev_offlineoffice_pdf_PdfiumNative_insertText(JNIEnv* env, jclass, jlong handle, jint index,
                                                    jstring text, jfloat x, jfloat baseline,
-                                                   jfloat fontSize, jint color, jfloatArray cover) {
+                                                   jfloat fontSize, jint color, jfloatArray cover,
+                                                   jint coverColor) {
     std::lock_guard<std::mutex> guard(g_lock);
     Document* d = FromHandle(handle);
     FPDF_PAGE page = GetPage(d, index);
@@ -788,7 +789,8 @@ Java_dev_offlineoffice_pdf_PdfiumNative_insertText(JNIEnv* env, jclass, jlong ha
             FPDFPageObj_Destroy(obj);
             return JNI_FALSE;
         }
-        FPDFPageObj_SetFillColor(box, 255, 255, 255, 255);
+        const auto b = static_cast<uint32_t>(coverColor);
+        FPDFPageObj_SetFillColor(box, (b >> 16) & 0xFF, (b >> 8) & 0xFF, b & 0xFF, (b >> 24) & 0xFF);
         FPDFPath_SetDrawMode(box, FPDF_FILLMODE_WINDING, false);
         FPDFPage_InsertObject(page, box);
     }

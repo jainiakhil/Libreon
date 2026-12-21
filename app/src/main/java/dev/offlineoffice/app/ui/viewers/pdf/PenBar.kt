@@ -96,7 +96,28 @@ private fun PenDot(pen: Pen) {
     }
 }
 
+/** Round colour buttons to pick one from, with the names screen readers say; null is "none". */
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <T : Int?> ColorSwatches(colors: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        colors.forEach { (argb, name) ->
+            val chosen = argb == selected
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .border(if (chosen) 3.dp else 1.dp, if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                    .semantics { this.selected = chosen; contentDescription = name }
+                    .clickable(role = Role.RadioButton) { onPick(argb) },
+                contentAlignment = Alignment.Center,
+            ) {
+                BackgroundDot(argb, Modifier.size(40.dp).padding(if (chosen) 3.dp else 1.dp))
+                if (chosen) Icon(Icons.Outlined.Check, null, tint = if (argb == null || Color(argb).luminance() > 0.5f) Color.Black else Color.White)
+            }
+        }
+    }
+}
+
 @Composable
 private fun PenDialog(slot: Int, pen: Pen, onDismiss: () -> Unit) {
     var color by remember { mutableStateOf(pen.color) }
@@ -107,22 +128,7 @@ private fun PenDialog(slot: Int, pen: Pen, onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Colour", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    PenStore.COLORS.forEach { (argb, name) ->
-                        val chosen = argb == color
-                        Box(
-                            Modifier
-                                .size(40.dp)
-                                .background(Color(argb), CircleShape)
-                                .border(if (chosen) 3.dp else 1.dp, if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
-                                .semantics { this.selected = chosen; contentDescription = name }
-                                .clickable(role = Role.RadioButton) { color = argb },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (chosen) Icon(Icons.Outlined.Check, null, tint = if (Color(argb).luminance() > 0.5f) Color.Black else Color.White)
-                        }
-                    }
-                }
+                ColorSwatches(PenStore.COLORS, color, onPick = { color = it })
                 Text("Thickness: ${widthLabel(width)}", style = MaterialTheme.typography.labelLarge)
                 Slider(
                     value = width,
