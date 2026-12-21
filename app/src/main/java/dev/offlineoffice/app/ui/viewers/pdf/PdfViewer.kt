@@ -147,6 +147,11 @@ fun PdfViewer(session: PdfSession) {
         snapshotFlow { state.signatureTarget }.collect { if (it != null) showSignatures = true }
     }
 
+    // Starting something else ends the eyedropper.
+    LaunchedEffect(state.tool, state.drawTool, showSignatures, showThumbnails) {
+        if (state.tool != null || state.drawTool != null || showSignatures || showThumbnails) state.eyedropper = null
+    }
+
     Column(Modifier.fillMaxSize()) {
         if (!LocalFullScreen.current) {
             PdfToolbar(
@@ -170,6 +175,7 @@ fun PdfViewer(session: PdfSession) {
                 Modifier
                     .fillMaxSize()
                     .pointerInput(state) { detectPinch(state) }
+                    .then(state.eyedropper?.let { dropper -> Modifier.pointerInput(dropper) { detectEyedropper(dropper) } } ?: Modifier)
                     .graphicsLayer {
                         val g = state.gestureScale
                         scaleX = g
@@ -196,6 +202,12 @@ fun PdfViewer(session: PdfSession) {
                 Box(Modifier.align(Alignment.TopCenter).padding(8.dp)) {
                     Notice(tool.hint, action = "Cancel") { state.tool = null }
                 }
+            }
+            state.eyedropper?.let { dropper ->
+                Box(Modifier.align(Alignment.TopCenter).padding(8.dp)) {
+                    Notice(Eyedropper.HINT, action = "Cancel") { state.eyedropper = null }
+                }
+                EyedropperLoupe(dropper)
             }
             state.selection?.let { selection ->
                 Box(Modifier.align(Alignment.TopCenter).padding(8.dp)) { SelectionBar(state, selection) }

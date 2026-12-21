@@ -220,7 +220,7 @@ class PdfViewerState(
 
     /** A tap at (x, y) display points on [page], with that page's form [fields]. */
     fun tapPage(page: Int, x: Float, y: Float, fields: List<FormField>, highlights: List<Highlight> = emptyList()) {
-        if (drawTool != null) return
+        if (drawTool != null || eyedropper != null) return
         commitEdit()
         choosing = null
         if (selection != null || selectedHighlight != null) {
@@ -284,6 +284,7 @@ class PdfViewerState(
     fun finishOpenEdits() {
         commitEdit()
         finishDrawing()
+        eyedropper = null
         selectedMark = null
     }
 
@@ -339,6 +340,23 @@ class PdfViewerState(
     /** The background the next added text starts with: the last one chosen. */
     private var textBackground: Int? = null
 
+    /** Picking a colour off the pages, for the text mark it names; null when not. */
+    var eyedropper by mutableStateOf<Eyedropper?>(null)
+
+    /** Lets the user pick the background of [mark] from what the pages show. */
+    fun startEyedropper(mark: PdfMark.Text) {
+        eyedropper = Eyedropper(mark.id, this, scope)
+    }
+
+    /** Ends the eyedropper, with the [color] picked for its text. */
+    fun pickedColor(dropper: Eyedropper, color: Int) {
+        if (eyedropper !== dropper) return
+        eyedropper = null
+        val mark = session.marks.value.firstOrNull { it.id == dropper.markId } as? PdfMark.Text ?: return
+        setTextBackground(mark, color)
+        selectedMark = mark.id
+    }
+
     /** Puts [background] behind an added text, or takes it away with null. The text stays readable on it. */
     fun setTextBackground(mark: PdfMark.Text, background: Int?) {
         textBackground = background
@@ -372,6 +390,7 @@ class PdfViewerState(
         editing?.committed = true
         editing = null
         choosing = null
+        eyedropper = null
         selectedMark = null
         scope.launch {
             val undone = session.undo()
@@ -400,7 +419,7 @@ class PdfViewerState(
 
     /** Starts a selection at the word under (x, y) on [page] (a long press). */
     fun startSelection(page: Int, x: Float, y: Float) {
-        if (drawTool != null) return
+        if (drawTool != null || eyedropper != null) return
         commitEdit()
         selectAnnotation(null)
         selectJob?.cancel()

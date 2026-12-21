@@ -205,7 +205,8 @@ fun PdfPageItem(state: PdfViewerState, index: Int) {
     ) {
         state.editing?.takeIf { it.field.page == index }?.let { FieldEditor(state, it, scale) }
         state.choosing?.takeIf { it.page == index }?.let { ChoiceMenu(state, it, scale) }
-        for (mark in marks) {
+        // Out of the way while picking a colour, so the page under them can be picked from.
+        if (state.eyedropper == null) for (mark in marks) {
             if (mark.page == index) MarkBox(state, mark, scale, selected = mark.id == state.selectedMark)
         }
     }

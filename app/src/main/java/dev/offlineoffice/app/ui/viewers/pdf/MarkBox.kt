@@ -202,6 +202,7 @@ fun MarkBox(state: PdfViewerState, mark: PdfMark, scale: Float, selected: Boolea
     if (choosingBackground && mark is PdfMark.Text) {
         BackgroundDialog(
             mark.background,
+            onEyedropper = { choosingBackground = false; state.startEyedropper(mark) },
             onPick = { choosingBackground = false; state.setTextBackground(current as PdfMark.Text, it) },
             onDismiss = { choosingBackground = false },
         )

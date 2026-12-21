@@ -8,9 +8,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Colorize
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +31,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** The colours that can go behind text added to a PDF (issue #11). */
 object TextBackground {
@@ -41,11 +48,34 @@ object TextBackground {
         0xFFF8BBD0.toInt() to "light pink",
     ) + PenStore.COLORS
 
-    fun nameOf(argb: Int?): String = COLORS.firstOrNull { it.first == argb }?.second ?: "custom colour"
+    fun nameOf(argb: Int?): String = COLORS.firstOrNull { it.first == argb }?.second ?: "picked colour"
 
     /** Black text, or white where the background is too dark for it. */
     fun inkOn(background: Int?): Int =
         if (background == null || contrastWithBlack(background) >= contrastWithWhite(background)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+
+    /**
+     * The colour most of [pixels] have, always opaque. Flat areas give their exact colour. For
+     * scans, where paper is never one colour, it is the average of the most common shades.
+     */
+    fun dominantColor(pixels: IntArray): Int? {
+        if (pixels.isEmpty()) return null
+        val exact = pixels.asIterable().groupingBy { it }.eachCount().maxBy { it.value }
+        if (exact.value >= pixels.size * 0.4f) return exact.key or OPAQUE
+        val shade = pixels.asIterable().groupingBy { it and 0xF0F0F0 }.eachCount().maxBy { it.value }.key
+        var centre = average(pixels.filter { it and 0xF0F0F0 == shade })
+        // Once more around that average, so shades just across a step of 16 count too.
+        centre = average(pixels.filter { near(it, centre) }.ifEmpty { listOf(centre) })
+        return centre
+    }
+
+    private fun near(a: Int, b: Int) = listOf(16, 8, 0).all { abs((a shr it and 0xFF) - (b shr it and 0xFF)) <= 16 }
+
+    private fun average(pixels: List<Int>): Int = listOf(16, 8, 0).fold(OPAQUE) { argb, shift ->
+        argb or (pixels.sumOf { (it shr shift and 0xFF).toLong() }.toFloat() / pixels.size).roundToInt().shl(shift)
+    }
+
+    private const val OPAQUE = 0xFF000000.toInt()
 
     private fun contrastWithBlack(argb: Int) = (Color(argb).luminance() + 0.05f) / 0.05f
     private fun contrastWithWhite(argb: Int) = 1.05f / (Color(argb).luminance() + 0.05f)
@@ -65,16 +95,28 @@ fun BackgroundDot(argb: Int?, modifier: Modifier) {
     }
 }
 
-/** Picks the colour behind an added text, with a preview of the text on it. */
+/**
+ * Picks the colour behind an added text, with a preview of the text on it. [onEyedropper]
+ * goes off to pick the colour from the page.
+ */
 @Composable
-fun BackgroundDialog(current: Int?, onPick: (Int?) -> Unit, onDismiss: () -> Unit) {
+fun BackgroundDialog(current: Int?, onPick: (Int?) -> Unit, onEyedropper: () -> Unit, onDismiss: () -> Unit) {
     var color by remember { mutableStateOf(current) }
+    val colors = remember {
+        if (TextBackground.COLORS.any { it.first == current }) TextBackground.COLORS
+        else TextBackground.COLORS + (current to TextBackground.nameOf(current))
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Text background") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ColorSwatches(TextBackground.COLORS, color, onPick = { color = it })
+                ColorSwatches(colors, color, onPick = { color = it })
+                AssistChip(
+                    onClick = onEyedropper,
+                    label = { Text("Pick from the page") },
+                    leadingIcon = { Icon(Icons.Outlined.Colorize, null, Modifier.size(18.dp)) },
+                )
                 Box(
                     Modifier.fillMaxWidth().background(Color(color ?: 0xFFFFFFFF.toInt()), MaterialTheme.shapes.small).padding(12.dp),
                     contentAlignment = Alignment.Center,
