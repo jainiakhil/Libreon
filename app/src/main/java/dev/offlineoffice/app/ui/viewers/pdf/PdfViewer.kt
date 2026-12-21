@@ -60,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -111,6 +112,15 @@ fun PdfViewer(session: PdfSession) {
     val hScroll = rememberScrollState()
     val onMessage: (String) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     val state = remember(session) { PdfViewerState(session, listState, hScroll, scope, onMessage) }
+    // Saving takes in what is still being typed or drawn, and leaving the viewer keeps it.
+    DisposableEffect(state) {
+        val finish = state::finishOpenEdits
+        session.finishOpenEdits = finish
+        onDispose {
+            finish()
+            if (session.finishOpenEdits === finish) session.finishOpenEdits = null
+        }
+    }
     // True size: a point is 1/72 inch, and Android draws 160 dp per inch.
     state.actualScale = LocalDensity.current.density * 160f / 72f
     var showThumbnails by remember { mutableStateOf(false) }

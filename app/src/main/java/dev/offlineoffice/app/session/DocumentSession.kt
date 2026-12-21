@@ -3,7 +3,9 @@ package dev.offlineoffice.app.session
 
 import dev.offlineoffice.app.doc.DocumentKind
 import java.io.File
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * A live, engine-backed document. Sessions are "hot" while they hold engine memory; the
@@ -16,6 +18,15 @@ interface DocumentSession {
 
     /** True when there are edits not yet saved to the original document. */
     val dirty: StateFlow<Boolean>
+
+    /** Emits when the content changes, so the recovery copy can follow; at least once. */
+    val changes: Flow<Any> get() = flowOf(Unit)
+
+    /**
+     * Writes edits that are still open (text being typed in an overlay, placed marks) into the
+     * document. Called before it is saved, shared or closed to free memory.
+     */
+    suspend fun finishEdits() = Unit
 
     /** Loads [file] (a private copy, recovery copy or a temp copy of the source). */
     suspend fun load(file: File, viewState: String?)

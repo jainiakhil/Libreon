@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -370,6 +371,7 @@ class TabManager(
      */
     suspend fun exportCopy(id: String, target: File, asPdf: Boolean = false) = mutex.withLock {
         val session = (_sessions.value[id] as? SessionState.Ready)?.session ?: throw IOException("The document is not open")
+        session.finishEdits()
         if (asPdf) {
             (session as? PdfExport ?: throw IOException("This document cannot be exported as PDF")).exportPdf(target)
         } else {
@@ -482,13 +484,14 @@ class TabManager(
     private fun watchDirty(id: String, session: DocumentSession) {
         dirtyWatchers.remove(id)?.cancel()
         dirtyWatchers[id] = scope.launch {
-            session.dirty.collect { dirty ->
+            combine(session.dirty, session.changes) { dirty, _ -> dirty }.collect { dirty ->
                 if (!dirty) return@collect
                 mutex.withLock {
                     val tab = _tabs.value.firstOrNull { it.id == id } ?: return@withLock
-                    if (!tab.dirty) updateTab(tab.copy(dirty = true))
+                    // A save may have finished while this waited for its turn.
+                    if (!tab.dirty && session.dirty.value) updateTab(tab.copy(dirty = true))
                 }
-                scheduleRecovery(id, session)
+                if (session.dirty.value) scheduleRecovery(id, session)
             }
         }
     }
@@ -522,7 +525,10 @@ class TabManager(
 
     private suspend fun park(id: String) {
         val session = (_sessions.value[id] as? SessionState.Ready)?.session
-        if (session != null) checkpoint(currentTab(id), session)
+        if (session != null) {
+            runCatching { session.finishEdits() }.onFailure { Log.e(TAG, "could not finish open edits", it) }
+            checkpoint(currentTab(id), session)
+        }
         unload(id)
     }
 
@@ -563,11 +569,13 @@ class TabManager(
         val dir = File(recoveryRoot, tab.id).apply { mkdirs() }
         val temp = File(dir, "save.tmp")
         return try {
+            session.finishEdits()
             session.writeTo(temp)
             val written = files.safeWrite(
                 target, temp,
                 expectedSize = tab.sourceSize.takeIf { checkExternal },
                 expectedModified = tab.sourceModified.takeIf { checkExternal },
+                lastKnown = tab.workingCopyPath?.let(::File),
             )
             // The provider's size column may still be stale; remember what we actually wrote.
             val meta = files.meta(target)

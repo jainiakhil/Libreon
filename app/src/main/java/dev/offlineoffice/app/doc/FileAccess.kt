@@ -80,13 +80,15 @@ class FileAccess(private val context: Context) {
      * If [expectedSize]/[expectedModified] are given and the destination no longer matches,
      * throws [ExternalChangeException] so the UI can offer Overwrite / Save as copy.
      */
-    suspend fun safeWrite(uri: Uri, source: File, expectedSize: Long? = null, expectedModified: Long? = null) =
+    suspend fun safeWrite(uri: Uri, source: File, expectedSize: Long? = null, expectedModified: Long? = null, lastKnown: File? = null) =
         withContext(Dispatchers.IO) {
             if (expectedSize != null || expectedModified != null) {
                 val now = meta(uri)
                 val sizeChanged = expectedSize != null && now.size != null && now.size != expectedSize
                 val timeChanged = expectedModified != null && now.lastModified != null && now.lastModified != expectedModified
-                if (sizeChanged || timeChanged) throw ExternalChangeException()
+                // Providers can report the size and time of our own last save late, so a difference
+                // only counts when the contents are not what we last read or wrote either.
+                if ((sizeChanged || timeChanged) && !hasContentsOf(uri, lastKnown)) throw ExternalChangeException()
             }
             val written = resolver.openOutputStream(uri, "wt")?.use { out ->
                 source.inputStream().use { it.copyTo(out) }
@@ -108,6 +110,22 @@ class FileAccess(private val context: Context) {
             }
             written
         }
+
+    /** Whether the document at [uri] holds exactly the bytes of [file]; false if either cannot be read. */
+    private fun hasContentsOf(uri: Uri, file: File?): Boolean {
+        if (file == null || !file.exists()) return false
+        return runCatching {
+            resolver.openInputStream(uri)?.buffered()?.use { theirs ->
+                file.inputStream().buffered().use { ours ->
+                    do {
+                        val b = ours.read()
+                        if (b != theirs.read()) return@use false
+                    } while (b >= 0)
+                    true
+                }
+            } ?: false
+        }.getOrDefault(false)
+    }
 
     private fun lastModified(uri: Uri): Long? {
         if (!DocumentsContract.isDocumentUri(context, uri)) return null

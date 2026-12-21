@@ -225,7 +225,7 @@ private fun FieldEditor(state: PdfViewerState, edit: FieldEdit, scale: Float) {
     DisposableEffect(edit) { onDispose { state.commitEdit(edit) } }
     BasicTextField(
         value = edit.text,
-        onValueChange = { edit.text = it },
+        onValueChange = { state.typeInField(edit, it) },
         singleLine = !field.multiline,
         textStyle = TextStyle(fontSize = with(density) { fontPx.toSp() }, color = Color.Black),
         visualTransformation = if (field.password) PasswordVisualTransformation() else VisualTransformation.None,

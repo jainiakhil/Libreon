@@ -20,14 +20,21 @@ import dev.offlineoffice.pdf.PdfDocument
 import dev.offlineoffice.pdf.PdfOpenException
 import dev.offlineoffice.pdf.SearchMatch
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -68,6 +75,16 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
     /** Bumped after every edit; renders and field lists keyed on it go stale. */
     private val _revision = MutableStateFlow(0)
     val revision: StateFlow<Int> = _revision.asStateFlow()
+    override val changes: StateFlow<Int> get() = revision
+
+    /** Runs edits started by the viewer, so they still finish when the viewer goes away. */
+    private val editScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Edits still running; main thread only. */
+    private val runningEdits = mutableSetOf<Job>()
+
+    /** Set by the viewer: hands over what is being typed or drawn, through [launchEdit]. Main thread. */
+    var finishOpenEdits: (() -> Unit)? = null
 
     /** Copies of the document before each recent edit, newest last (see [undo]). */
     private val undoSteps = ArrayDeque<UndoStep>()
@@ -333,7 +350,33 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
 
     fun nextMarkId(): Long = markIds.getAndIncrement()
 
-    fun putMark(mark: PdfMark) = _marks.update { list -> list.filterNot { it.id == mark.id } + mark }
+    fun putMark(mark: PdfMark) {
+        _marks.update { list -> list.filterNot { it.id == mark.id } + mark }
+        if (!mark.isBlank) noteOpenEdit()
+    }
+
+    private val PdfMark.isBlank: Boolean get() = this is PdfMark.Text && text.isBlank()
+
+    /** Something was typed, drawn or placed that is not in the document yet: it can be saved now. */
+    fun noteOpenEdit() {
+        _dirty.value = true
+    }
+
+    /** Starts an edit from the main thread; [finishEdits] waits for it. */
+    fun launchEdit(block: suspend () -> Unit) {
+        val job = editScope.launch { block() }
+        runningEdits += job
+        job.invokeOnCompletion { editScope.launch { runningEdits -= job } }
+    }
+
+    override suspend fun finishEdits() = withContext(Dispatchers.Main.immediate) {
+        finishOpenEdits?.invoke()
+        runningEdits.toList().joinAll()
+        for (mark in _marks.value) {
+            if (mark.isBlank) removeMark(mark.id)
+            else if (!commit(mark)) throw IOException("could not add what was placed on page ${mark.page + 1}")
+        }
+    }
 
     fun removeMark(id: Long) = _marks.update { list -> list.filterNot { it.id == id } }
 
@@ -484,7 +527,8 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
         _signed.value = false
     }
 
-    override val prefersSaveAsNew: Boolean get() = _signed.value
+    /** Also for a signature that is placed but not committed, since saving commits it. */
+    override val prefersSaveAsNew: Boolean get() = _signed.value || _marks.value.any { it is PdfMark.Signature }
 
     override fun suggestedSaveName(displayName: String): String {
         val base = displayName.removeSuffix(".pdf").removeSuffix(".PDF").trimEnd().removeSuffix(" (signed)")
@@ -492,6 +536,7 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
     }
 
     override suspend fun close() {
+        editScope.cancel()
         withContext(thread) {
             document?.close()
             document = null

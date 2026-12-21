@@ -271,8 +271,20 @@ class PdfViewerState(
         if (edit.committed) return
         edit.committed = true
         if (edit.text != edit.field.value) {
-            scope.launch { if (!session.setText(edit.field, edit.text)) onMessage("Could not fill ${edit.field.name}") }
+            session.launchEdit { if (!session.setText(edit.field, edit.text)) onMessage("Could not fill ${edit.field.name}") }
         }
+    }
+
+    fun typeInField(edit: FieldEdit, text: String) {
+        edit.text = text
+        session.noteOpenEdit()
+    }
+
+    /** Hands everything still open to the session: before a save, or when the viewer goes away. */
+    fun finishOpenEdits() {
+        commitEdit()
+        finishDrawing()
+        selectedMark = null
     }
 
     fun choose(field: FormField, option: Int) {
@@ -351,7 +363,7 @@ class PdfViewerState(
             session.removeMark(mark.id)
             return
         }
-        scope.launch { if (!session.commit(mark)) onMessage("Could not add that to the page") }
+        session.launchEdit { if (!session.commit(mark)) onMessage("Could not add that to the page") }
     }
 
     /**
@@ -499,7 +511,10 @@ class PdfViewerState(
     fun drawEnd() {
         when (drawTool) {
             DrawTool.INK -> ink?.let { draft ->
-                draft.current?.takeIf { it.size >= 4 }?.let { draft.strokes += it }
+                draft.current?.takeIf { it.size >= 4 }?.let {
+                    draft.strokes += it
+                    session.noteOpenEdit()
+                }
                 draft.current = null
             }
             DrawTool.RECT, DrawTool.ELLIPSE -> {
@@ -508,7 +523,7 @@ class PdfViewerState(
                 val r = s.rect
                 if (r.width < 4 || r.height < 4) return
                 val ellipse = drawTool == DrawTool.ELLIPSE
-                scope.launch { if (!session.addShape(s.page, r, ellipse, inkColor, inkWidth)) onMessage("Could not add the shape") }
+                session.launchEdit { if (!session.addShape(s.page, r, ellipse, inkColor, inkWidth)) onMessage("Could not add the shape") }
             }
             null -> Unit
         }
@@ -519,7 +534,7 @@ class PdfViewerState(
         ink = null
         val strokes = draft.strokes.toList()
         if (strokes.isEmpty()) return
-        scope.launch { if (!session.addInk(draft.page, strokes, inkColor, inkWidth)) onMessage("Could not add the drawing") }
+        session.launchEdit { if (!session.addInk(draft.page, strokes, inkColor, inkWidth)) onMessage("Could not add the drawing") }
     }
 
     /** Adds the note being placed, with [text]. */
@@ -527,7 +542,7 @@ class PdfViewerState(
         val draft = noteDraft ?: return
         noteDraft = null
         if (text.isBlank()) return
-        scope.launch { if (!session.addNote(draft.page, draft.x, draft.y, text.trim(), NOTE_COLOR)) onMessage("Could not add the note") }
+        session.launchEdit { if (!session.addNote(draft.page, draft.x, draft.y, text.trim(), NOTE_COLOR)) onMessage("Could not add the note") }
     }
 
     // --- search ---
