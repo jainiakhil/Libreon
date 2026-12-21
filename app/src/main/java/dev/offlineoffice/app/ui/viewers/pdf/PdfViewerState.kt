@@ -292,7 +292,7 @@ class PdfViewerState(
             }
             PlaceTool.TEXT -> {
                 val h = DEFAULT_FONT_PT * MarkGeometry.TEXT_LINE_FACTOR
-                PdfMark.Text(session.nextMarkId(), page, MarkGeometry.centredRect(x, y, textWidthPts("", DEFAULT_FONT_PT), h, size.width, size.height), "", INK)
+                PdfMark.Text(session.nextMarkId(), page, MarkGeometry.centredRect(x, y, textWidthPts("", DEFAULT_FONT_PT), h, size.width, size.height), "", INK, cover = coverText)
             }
             PlaceTool.CHECK, PlaceTool.CROSS -> PdfMark.Symbol(
                 session.nextMarkId(), page,
@@ -323,6 +323,22 @@ class PdfViewerState(
     }
 
     fun updateMark(mark: PdfMark) = session.putMark(mark)
+
+    /** Whether the next added text starts with a white background: the last choice made. */
+    private var coverText = false
+    private var coverExplained = false
+
+    /** Turns the white background behind an added text on or off. */
+    fun setTextCover(mark: PdfMark.Text, cover: Boolean) {
+        coverText = cover
+        val changed = mark.copy(cover = cover, minWidth = 0f)
+        val right = (mark.rect.left + textMarkWidth(changed, mark.text, mark.rect)).coerceAtMost(session.pageSizes[mark.page].width)
+        updateMark(changed.moved(mark.rect.copy(right = right)))
+        if (cover && !coverExplained) {
+            coverExplained = true
+            onMessage("Drag the corner to cover more. What's underneath is hidden, not removed from the file.")
+        }
+    }
 
     fun deleteMark(mark: PdfMark) {
         session.removeMark(mark.id)
@@ -595,5 +611,9 @@ class PdfViewerState(
             measurePaint.textSize = fontSize
             return maxOf(measurePaint.measureText(text) + fontSize * 0.5f, fontSize * 4)
         }
+
+        /** Width of [mark] holding [text] at the height of [rect]; a stretched white background keeps its width. */
+        fun textMarkWidth(mark: PdfMark.Text, text: String, rect: PageRect): Float =
+            maxOf(textWidthPts(text, MarkGeometry.fontSizeFor(rect)), if (mark.cover) mark.minWidth else 0f)
     }
 }

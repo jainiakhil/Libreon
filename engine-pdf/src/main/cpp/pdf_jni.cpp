@@ -31,6 +31,7 @@
 #include "fpdf_ppo.h"
 #include "fpdf_save.h"
 #include "fpdf_text.h"
+#include "fpdf_transformpage.h"
 #include "fpdfview.h"
 
 #define LOG_TAG "oopdf"
@@ -752,11 +753,12 @@ Java_dev_offlineoffice_pdf_PdfiumNative_insertImage(JNIEnv* env, jclass, jlong h
 }
 
 // Writes text in standard Helvetica into the page content. (x, baseline) is the start of the
-// baseline in display points; color is 0xAARRGGBB.
+// baseline in display points; color is 0xAARRGGBB. With `cover` ({l, t, r, b} display points)
+// a white rectangle is painted there first, hiding (not removing) what the page shows.
 JNIEXPORT jboolean JNICALL
 Java_dev_offlineoffice_pdf_PdfiumNative_insertText(JNIEnv* env, jclass, jlong handle, jint index,
                                                    jstring text, jfloat x, jfloat baseline,
-                                                   jfloat fontSize, jint color) {
+                                                   jfloat fontSize, jint color, jfloatArray cover) {
     std::lock_guard<std::mutex> guard(g_lock);
     Document* d = FromHandle(handle);
     FPDF_PAGE page = GetPage(d, index);
@@ -772,6 +774,24 @@ Java_dev_offlineoffice_pdf_PdfiumNative_insertText(JNIEnv* env, jclass, jlong ha
     m.Map(x, baseline, &ox, &oy);
     // Text space x runs along display x; text space y runs up, i.e. along -display y.
     FPDFPageObj_Transform(obj, m.a, m.b, -m.c, -m.d, ox, oy);
+    if (cover != nullptr) {
+        jfloat c4[4];
+        env->GetFloatArrayRegion(cover, 0, 4, c4);
+        // Pages only turn in quarters, so the display rectangle stays a rectangle in user space.
+        double x0, y0, x1, y1;
+        m.Map(c4[0], c4[1], &x0, &y0);
+        m.Map(c4[2], c4[3], &x1, &y1);
+        FPDF_PAGEOBJECT box = FPDFPageObj_CreateNewRect(
+            static_cast<float>(std::min(x0, x1)), static_cast<float>(std::min(y0, y1)),
+            static_cast<float>(std::abs(x1 - x0)), static_cast<float>(std::abs(y1 - y0)));
+        if (box == nullptr) {
+            FPDFPageObj_Destroy(obj);
+            return JNI_FALSE;
+        }
+        FPDFPageObj_SetFillColor(box, 255, 255, 255, 255);
+        FPDFPath_SetDrawMode(box, FPDF_FILLMODE_WINDING, false);
+        FPDFPage_InsertObject(page, box);
+    }
     FPDFPage_InsertObject(page, obj);
     const bool ok = FPDFPage_GenerateContent(page);
     EvictPage(d, index);
@@ -1268,6 +1288,245 @@ Java_dev_offlineoffice_pdf_PdfiumNative_rotatePages(JNIEnv* env, jclass, jlong h
         }
         FPDFPage_SetRotation(page, ((FPDFPage_GetRotation(page) + quarterTurns) % 4 + 4) % 4);
         FPDF_ClosePage(page);
+    }
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+namespace {
+
+// Scales and moves an annotation's own points (text markup quads, ink strokes) by `m`.
+// Its /Rect is moved by FPDFPage_TransformAnnots, which carries the appearance along.
+void TransformAnnotPoints(FPDF_ANNOTATION annot, const FS_MATRIX& m) {
+    const auto mapX = [&m](float x) { return x * m.a + m.e; };
+    const auto mapY = [&m](float y) { return y * m.d + m.f; };
+    if (FPDFAnnot_HasAttachmentPoints(annot)) {
+        const size_t quads = FPDFAnnot_CountAttachmentPoints(annot);
+        for (size_t i = 0; i < quads; ++i) {
+            FS_QUADPOINTSF q{};
+            if (!FPDFAnnot_GetAttachmentPoints(annot, i, &q)) continue;
+            q = {mapX(q.x1), mapY(q.y1), mapX(q.x2), mapY(q.y2),
+                 mapX(q.x3), mapY(q.y3), mapX(q.x4), mapY(q.y4)};
+            FPDFAnnot_SetAttachmentPoints(annot, i, &q);
+        }
+        // Text markup is drawn from its quads again when the page is next loaded.
+        const FPDF_ANNOTATION_SUBTYPE type = FPDFAnnot_GetSubtype(annot);
+        if (quads > 0 && (type == FPDF_ANNOT_HIGHLIGHT || type == FPDF_ANNOT_UNDERLINE ||
+                          type == FPDF_ANNOT_STRIKEOUT || type == FPDF_ANNOT_SQUIGGLY)) {
+            FPDFAnnot_SetAP(annot, FPDF_ANNOT_APPEARANCEMODE_NORMAL, nullptr);
+        }
+    }
+    if (FPDFAnnot_GetSubtype(annot) == FPDF_ANNOT_INK) {
+        std::vector<std::vector<FS_POINTF>> strokes(FPDFAnnot_GetInkListCount(annot));
+        for (size_t i = 0; i < strokes.size(); ++i) {
+            const auto path = static_cast<unsigned long>(i);
+            strokes[i].resize(FPDFAnnot_GetInkListPath(annot, path, nullptr, 0));
+            FPDFAnnot_GetInkListPath(annot, path, strokes[i].data(), static_cast<unsigned long>(strokes[i].size()));
+            for (FS_POINTF& p : strokes[i]) p = {mapX(p.x), mapY(p.y)};
+        }
+        if (!strokes.empty()) {
+            FPDFAnnot_RemoveInkList(annot);
+            for (const auto& s : strokes) {
+                if (!s.empty()) FPDFAnnot_AddInkStroke(annot, s.data(), s.size());
+            }
+        }
+    }
+}
+
+// Looks for a name in what PDFium writes, instead of storing it.
+struct NameScan {
+    FPDF_FILEWRITE base{};
+    std::string name;
+    std::string tail;  // end of the previous block, in case the name is split over two
+    bool found = false;
+};
+
+int ScanBlock(FPDF_FILEWRITE* self, const void* data, unsigned long size) {
+    auto* scan = reinterpret_cast<NameScan*>(self);
+    if (scan->found) return 1;
+    scan->tail.append(static_cast<const char*>(data), size);
+    scan->found = scan->tail.find(scan->name) != std::string::npos;
+    const size_t keep = scan->name.size() - 1;
+    if (scan->tail.size() > keep) scan->tail.erase(0, scan->tail.size() - keep);
+    return 1;
+}
+
+// Whether the document has any fill patterns (tilings or gradients). A full save writes every
+// object's dictionary in plain text, whatever the original file's compression.
+bool HasPatterns(FPDF_DOCUMENT doc) {
+    NameScan scan;
+    scan.base.version = 1;
+    scan.base.WriteBlock = ScanBlock;
+    scan.name = "/PatternType";
+    return !FPDF_SaveAsCopy(doc, &scan.base, FPDF_NO_INCREMENTAL) || scan.found;
+}
+
+// Whether something on the page may be painted with a pattern. PDFium has no way to ask; it
+// reports such colours as plain white or this grey, so really white or grey fills count too.
+bool MayUsePatterns(FPDF_DOCUMENT doc, int index) {
+    FPDF_PAGE page = FPDF_LoadPage(doc, index);
+    if (page == nullptr) return false;
+    bool found = false;
+    const auto stands = [](unsigned r, unsigned g, unsigned b) { return r == g && g == b && (r == 0xFF || r == 0xBF); };
+    const int count = FPDFPage_CountObjects(page);
+    for (int i = 0; i < count && !found; ++i) {
+        FPDF_PAGEOBJECT obj = FPDFPage_GetObject(page, i);
+        unsigned r, g, b, a;
+        found = (FPDFPageObj_GetFillColor(obj, &r, &g, &b, &a) && stands(r, g, b)) ||
+                (FPDFPageObj_GetStrokeColor(obj, &r, &g, &b, &a) && stands(r, g, b));
+    }
+    FPDF_ClosePage(page);
+    return found;
+}
+
+// The most that copying page contents may add to a document (each copy holds its own fonts and images).
+constexpr size_t kMaxWrapBytes = 96 * 1024 * 1024;
+
+struct SizeCount {
+    FPDF_FILEWRITE base{};
+    size_t bytes = 0;
+};
+
+int CountBlock(FPDF_FILEWRITE* self, const void*, unsigned long size) {
+    reinterpret_cast<SizeCount*>(self)->bytes += size;
+    return 1;
+}
+
+// How much a copy of the page's content with everything it uses (fonts, images) takes up.
+size_t CopySize(FPDF_DOCUMENT doc, int index) {
+    FPDF_DOCUMENT scratch = FPDF_CreateNewDocument();
+    if (scratch == nullptr) return 0;
+    SizeCount count;
+    count.base.version = 1;
+    count.base.WriteBlock = CountBlock;
+    FPDF_XOBJECT copy = FPDF_NewXObjectFromPage(scratch, doc, index);
+    FPDF_SaveAsCopy(scratch, &count.base, FPDF_NO_INCREMENTAL);
+    if (copy != nullptr) FPDF_CloseXObject(copy);
+    FPDF_CloseDocument(scratch);
+    return count.bytes;
+}
+
+// Replaces the page's content with one form object of `content` (a copy of all of it), placed by
+// `m`. The form is clipped to `box`, the part of the page that was visible.
+bool WrapContent(FPDF_PAGE page, FPDF_XOBJECT content, const FS_RECTF& box, const FS_MATRIX& m) {
+    if (FPDFPage_CountObjects(page) == 0) return true;
+    FPDF_PAGEOBJECT form = FPDF_NewFormObjectFromXObject(content);
+    if (form == nullptr) return false;
+    for (int i = FPDFPage_CountObjects(page) - 1; i >= 0; --i) {
+        FPDF_PAGEOBJECT old = FPDFPage_GetObject(page, i);
+        if (FPDFPage_RemoveObject(page, old)) FPDFPageObj_Destroy(old);
+    }
+    // The form's space is the page as displayed (turned, its visible corner at 0, 0). The page
+    // keeps its own rotation, so go back to its user space before applying `m`.
+    FS_MATRIX back{};
+    switch (FPDFPage_GetRotation(page)) {
+        case 1: back = {0, 1, -1, 0, box.right, box.bottom}; break;
+        case 2: back = {-1, 0, 0, -1, box.right, box.top}; break;
+        case 3: back = {0, -1, 1, 0, box.left, box.top}; break;
+        default: back = {1, 0, 0, 1, box.left, box.bottom}; break;
+    }
+    FPDFPageObj_TransformF(form, &back);
+    FPDFPageObj_TransformF(form, &m);
+    FPDFPage_InsertObject(page, form);
+    return FPDFPage_GenerateContent(page);
+}
+
+// Makes the loaded page width x height display points, its visible content scaled to fit and
+// centred. With `content`, a copy of the page's content, the page shows that as a form object.
+// PDFium otherwise rescales the patterns in the page's resources, which pages often share, so
+// each page would rescale them again.
+bool ResizePage(FPDF_PAGE page, float width, float height, FPDF_XOBJECT content) {
+    FS_RECTF box{};  // the visible part in user space; inherited boxes are taken into account
+    if (!FPDF_GetPageBoundingBox(page, &box)) return false;
+    const float bw = box.right - box.left, bh = box.top - box.bottom;
+    if (bw <= 0 || bh <= 0 || width <= 0 || height <= 0) return false;
+    // A page shown on its side has its sides swapped in user space.
+    const bool turned = FPDFPage_GetRotation(page) % 2 != 0;
+    const float tw = turned ? height : width, th = turned ? width : height;
+    const float s = std::min(tw / bw, th / bh);
+    FS_MATRIX m{};
+    m.a = m.d = s;
+    m.e = (tw - bw * s) / 2 - box.left * s;
+    m.f = (th - bh * s) / 2 - box.bottom * s;
+    // Whatever the old crop box hid must stay hidden in the new margins.
+    FS_RECTF clip{};
+    clip.left = box.left * s + m.e;
+    clip.right = box.right * s + m.e;
+    clip.bottom = box.bottom * s + m.f;
+    clip.top = box.top * s + m.f;
+    if (content != nullptr) {
+        if (!WrapContent(page, content, box, m)) return false;
+    } else {
+        // False for a page without content, which only needs its new size.
+        FPDFPage_TransFormWithClip(page, &m, &clip);
+    }
+    // Rectangles first: this also draws annotations that have no appearance yet, from their old points.
+    FPDFPage_TransformAnnots(page, m.a, m.b, m.c, m.d, m.e, m.f);
+    const int annots = FPDFPage_GetAnnotCount(page);
+    for (int i = 0; i < annots; ++i) {
+        FPDF_ANNOTATION annot = FPDFPage_GetAnnot(page, i);
+        if (annot == nullptr) continue;
+        TransformAnnotPoints(annot, m);
+        FPDFPage_CloseAnnot(annot);
+    }
+    float l, b, r, t;
+    if (FPDFPage_GetBleedBox(page, &l, &b, &r, &t)) FPDFPage_SetBleedBox(page, 0, 0, tw, th);
+    if (FPDFPage_GetTrimBox(page, &l, &b, &r, &t)) FPDFPage_SetTrimBox(page, 0, 0, tw, th);
+    if (FPDFPage_GetArtBox(page, &l, &b, &r, &t)) FPDFPage_SetArtBox(page, 0, 0, tw, th);
+    FPDFPage_SetMediaBox(page, 0, 0, tw, th);
+    FPDFPage_SetCropBox(page, 0, 0, tw, th);
+    return true;
+}
+
+}  // namespace
+
+// Resizes the pages at `indices` to `sizes` ({width, height} in display points for each).
+JNIEXPORT jboolean JNICALL
+Java_dev_offlineoffice_pdf_PdfiumNative_resizePages(JNIEnv* env, jclass, jlong handle, jintArray indices, jfloatArray sizes) {
+    std::lock_guard<std::mutex> guard(g_lock);
+    Document* d = FromHandle(handle);
+    std::vector<jint> pages(static_cast<size_t>(env->GetArrayLength(indices)));
+    std::vector<jfloat> wh(static_cast<size_t>(env->GetArrayLength(sizes)));
+    if (wh.size() != pages.size() * 2) return JNI_FALSE;
+    env->GetIntArrayRegion(indices, 0, static_cast<jsize>(pages.size()), pages.data());
+    env->GetFloatArrayRegion(sizes, 0, static_cast<jsize>(wh.size()), wh.data());
+    CloseAllPages(d);
+    const int count = FPDF_GetPageCount(d->doc);
+    std::vector<bool> wrap(static_cast<size_t>(count), false);
+    if (HasPatterns(d->doc)) {
+        std::vector<bool> chosen(wrap.size(), false);
+        for (jint p : pages) {
+            if (p >= 0 && p < count) chosen[p] = true;
+        }
+        bool othersUse = false;  // a page that stays as it is must keep its patterns as they are
+        for (int p = 0; p < count; ++p) {
+            wrap[p] = MayUsePatterns(d->doc, p);
+            othersUse = othersUse || (wrap[p] && !chosen[p]);
+        }
+        if (othersUse) wrap.assign(wrap.size(), true);
+    }
+    // Copy the content of every page to wrap before changing any page: placing a copy adds it to the
+    // page's resources, and pages sharing those would copy it along, twice as much for each page.
+    std::vector<FPDF_XOBJECT> contents(pages.size(), nullptr);
+    size_t added = 0;
+    bool ok = true;
+    for (size_t i = 0; i < pages.size() && ok; ++i) {
+        ok = pages[i] >= 0 && pages[i] < count;
+        if (!ok || !wrap[pages[i]]) continue;
+        added += CopySize(d->doc, pages[i]);
+        ok = added <= kMaxWrapBytes;
+    }
+    for (size_t i = 0; i < pages.size() && ok; ++i) {
+        if (!wrap[pages[i]]) continue;
+        contents[i] = FPDF_NewXObjectFromPage(d->doc, d->doc, pages[i]);
+        ok = contents[i] != nullptr;
+    }
+    for (size_t i = 0; i < pages.size() && ok; ++i) {
+        FPDF_PAGE page = FPDF_LoadPage(d->doc, pages[i]);
+        ok = page != nullptr && ResizePage(page, wh[i * 2], wh[i * 2 + 1], contents[i]);
+        if (page != nullptr) FPDF_ClosePage(page);
+    }
+    for (FPDF_XOBJECT content : contents) {
+        if (content != nullptr) FPDF_CloseXObject(content);
     }
     return ok ? JNI_TRUE : JNI_FALSE;
 }

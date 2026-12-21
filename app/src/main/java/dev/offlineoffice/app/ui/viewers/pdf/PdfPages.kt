@@ -29,15 +29,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.FileCopy
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -73,7 +77,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Page thumbnails. Tapping one jumps to it; a long press starts selecting pages to rotate,
- * move, extract to a new PDF or delete. Pages of another PDF can be inserted too.
+ * move, resize, extract to a new PDF or delete. Pages of another PDF can be inserted too.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -87,6 +91,8 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
     var moving by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var savingImages by remember { mutableStateOf<List<Int>?>(null) }
+    var resizing by remember { mutableStateOf<List<Int>?>(null) }
+    var moreMenu by remember { mutableStateOf(false) }
     val pageCount = session.pageSizes.size
 
     fun endSelection() {
@@ -150,6 +156,25 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
         )
     }
 
+    resizing?.let { pages ->
+        ResizePagesDialog(
+            count = pages.size,
+            all = pages.size == pageCount,
+            onDismiss = { resizing = null },
+            onResize = { paper, orientation ->
+                resizing = null
+                val sizes = PageResize.plan(session.pageSizes, pages, paper, orientation)
+                if (sizes.isEmpty()) {
+                    onMessage(if (pages.size == 1) "That page is already ${paper.label}" else "Those pages are already ${paper.label}")
+                } else {
+                    run(if (sizes.size == 1) "Page resized to ${paper.label}" else "${sizes.size} pages resized to ${paper.label}") {
+                        session.resizePages(sizes)
+                    }
+                }
+            },
+        )
+    }
+
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().padding(16.dp), shape = MaterialTheme.shapes.large) {
             Column {
@@ -166,8 +191,20 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
                         IconButton(onClick = { insert.launch(arrayOf("application/pdf")) }, enabled = !busy) {
                             Icon(Icons.Outlined.NoteAdd, "Insert pages from another PDF")
                         }
-                        IconButton(onClick = { savingImages = session.pageSizes.indices.toList() }, enabled = !busy) {
-                            Icon(Icons.Outlined.Image, "Save all pages as images")
+                        Box {
+                            IconButton(onClick = { moreMenu = true }, enabled = !busy) { Icon(Icons.Outlined.MoreVert, "More") }
+                            DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Resize all pages") },
+                                    leadingIcon = { Icon(Icons.Outlined.AspectRatio, null) },
+                                    onClick = { moreMenu = false; resizing = session.pageSizes.indices.toList() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Save all pages as images") },
+                                    leadingIcon = { Icon(Icons.Outlined.Image, null) },
+                                    onClick = { moreMenu = false; savingImages = session.pageSizes.indices.toList() },
+                                )
+                            }
                         }
                         IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close") }
                     }
@@ -183,6 +220,10 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
                         TextButton(onClick = { moving = true }, enabled = any) {
                             Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null)
                             Text(" Move")
+                        }
+                        TextButton(onClick = { resizing = sorted }, enabled = any) {
+                            Icon(Icons.Outlined.AspectRatio, null)
+                            Text(" Resize")
                         }
                         TextButton(onClick = { extracting = sorted; extract.launch("Pages.pdf") }, enabled = any) {
                             Icon(Icons.Outlined.FileCopy, null)

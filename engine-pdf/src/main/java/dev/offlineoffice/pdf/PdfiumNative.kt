@@ -69,6 +69,8 @@ internal object PdfiumNative {
         baseline: Float,
         fontSize: Float,
         color: Int,
+        /** [l, t, r, b] to paint white under the text, or null. */
+        cover: FloatArray?,
     ): Boolean
 
     @JvmStatic external fun insertPath(handle: Long, index: Int, points: FloatArray, width: Float, color: Int): Boolean
@@ -105,6 +107,9 @@ internal object PdfiumNative {
     @JvmStatic external fun deletePages(handle: Long, indices: IntArray): Boolean
 
     @JvmStatic external fun rotatePages(handle: Long, indices: IntArray, quarterTurns: Int): Boolean
+
+    /** [sizes] = [width, height] in display points for each of [indices]. */
+    @JvmStatic external fun resizePages(handle: Long, indices: IntArray, sizes: FloatArray): Boolean
 
     @JvmStatic external fun movePages(handle: Long, indices: IntArray, destIndex: Int): Boolean
 

@@ -264,6 +264,9 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
 
     suspend fun rotatePages(indices: List<Int>, quarterTurns: Int) = editPages { it.rotatePages(indices, quarterTurns) }
 
+    /** Gives the pages in [sizes] (index to new size) their new size, content scaled to fit and centred. */
+    suspend fun resizePages(sizes: Map<Int, PageSize>) = editPages { it.resizePages(sizes) }
+
     suspend fun movePages(indices: List<Int>, destIndex: Int) = editPages { it.movePages(indices, destIndex) }
 
     /** Inserts every page of the PDF in [source] before page [insertAt]. Throws [PdfOpenException]. */
@@ -340,7 +343,7 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
             when (mark) {
                 is PdfMark.Text -> doc.insertText(
                     mark.page, mark.text, mark.rect.left, MarkGeometry.baselineFor(mark.rect),
-                    MarkGeometry.fontSizeFor(mark.rect), mark.argb,
+                    MarkGeometry.fontSizeFor(mark.rect), mark.argb, mark.rect.takeIf { mark.cover },
                 )
                 is PdfMark.Symbol -> doc.insertPath(
                     mark.page, MarkGeometry.symbolPoints(mark.rect, mark.cross), MarkGeometry.symbolStroke(mark.rect), mark.argb,

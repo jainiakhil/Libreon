@@ -166,6 +166,11 @@ class PdfDocument private constructor(private var handle: Long) : Closeable {
     /** Turns pages clockwise by [quarterTurns] x 90 degrees. */
     fun rotatePages(indices: List<Int>, quarterTurns: Int): Boolean = PdfiumNative.rotatePages(checkOpen(), indices.toIntArray(), quarterTurns)
 
+    /** Gives each page in [sizes] (index to new size) its new size, content scaled to fit and centred. */
+    fun resizePages(sizes: Map<Int, PageSize>): Boolean = PdfiumNative.resizePages(
+        checkOpen(), sizes.keys.toIntArray(), sizes.values.flatMap { listOf(it.width, it.height) }.toFloatArray(),
+    )
+
     /** Moves [indices] (in that order) so the first lands at [destIndex] of the result. */
     fun movePages(indices: List<Int>, destIndex: Int): Boolean = PdfiumNative.movePages(checkOpen(), indices.toIntArray(), destIndex)
 
@@ -191,9 +196,15 @@ class PdfDocument private constructor(private var handle: Long) : Closeable {
     fun insertImage(index: Int, bitmap: Bitmap, rect: PageRect, asAnnotation: Boolean): Boolean =
         PdfiumNative.insertImage(checkOpen(), index, bitmap, rect.left, rect.top, rect.right, rect.bottom, asAnnotation)
 
-    /** Writes Helvetica text into the page content, starting at ([x], [baseline]). */
-    fun insertText(index: Int, text: String, x: Float, baseline: Float, fontSize: Float, argb: Int): Boolean =
-        PdfiumNative.insertText(checkOpen(), index, text, x, baseline, fontSize, argb)
+    /**
+     * Writes Helvetica text into the page content, starting at ([x], [baseline]). [cover] is
+     * painted white first; what it hides stays in the file.
+     */
+    fun insertText(index: Int, text: String, x: Float, baseline: Float, fontSize: Float, argb: Int, cover: PageRect? = null): Boolean =
+        PdfiumNative.insertText(
+            checkOpen(), index, text, x, baseline, fontSize, argb,
+            cover?.let { floatArrayOf(it.left, it.top, it.right, it.bottom) },
+        )
 
     /** Strokes polylines into the page content; a NaN pair in [points] starts a new line. */
     fun insertPath(index: Int, points: FloatArray, strokeWidth: Float, argb: Int): Boolean =

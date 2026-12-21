@@ -15,8 +15,20 @@ sealed interface PdfMark {
 
     fun moved(rect: PageRect): PdfMark
 
-    /** Free-placed single-line text, flattened as Helvetica. */
-    data class Text(override val id: Long, override val page: Int, override val rect: PageRect, val text: String, val argb: Int) : PdfMark {
+    /**
+     * Free-placed single-line text, flattened as Helvetica. With [cover], [rect] is painted white
+     * behind it to hide what the page already shows there; [minWidth] is how far the user
+     * stretched that cover beyond the text.
+     */
+    data class Text(
+        override val id: Long,
+        override val page: Int,
+        override val rect: PageRect,
+        val text: String,
+        val argb: Int,
+        val cover: Boolean = false,
+        val minWidth: Float = 0f,
+    ) : PdfMark {
         override fun moved(rect: PageRect) = copy(rect = rect)
     }
 
