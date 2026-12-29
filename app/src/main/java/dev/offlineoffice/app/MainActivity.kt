@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
                 // name instead. Say so, and how to replace a file.
                 Toast.makeText(
                     this@MainActivity,
-                    "Saved as \"$saved\": \"$suggested\" is already there. To replace a file, tap it in the list when saving.",
+                    getString(R.string.ui_save_as_renamed, saved, suggested),
                     Toast.LENGTH_LONG,
                 ).show()
             } else {
@@ -107,7 +107,11 @@ class MainActivity : ComponentActivity() {
                     contentResolver.openOutputStream(uri, "wt")!!.use { out -> file.inputStream().use { it.copyTo(out) } }
                 }
             }
-            Toast.makeText(this@MainActivity, if (result.isSuccess) "PDF saved" else "Could not save the PDF", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this@MainActivity,
+                if (result.isSuccess) R.string.ui_pdf_saved else R.string.ui_pdf_save_failed,
+                Toast.LENGTH_SHORT,
+            ).show()
         }
     }
 
@@ -179,7 +183,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (written.isFailure) {
-            Toast.makeText(this, "Could not create ${file.name}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.ui_create_file_failed, file.name), Toast.LENGTH_LONG).show()
             return
         }
         open(uri, OpenOrigin.PICKER, file.mimeType)
@@ -200,7 +204,7 @@ class MainActivity : ComponentActivity() {
             val dir = File(cacheDir, "share").apply { deleteRecursively(); mkdirs() }
             val file = File(dir, name)
             runCatching { app.tabs.exportCopy(tabId, file, asPdf) }.onFailure {
-                Toast.makeText(this@MainActivity, "Could not share: ${it.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@MainActivity, getString(R.string.ui_share_failed, it.message), Toast.LENGTH_LONG).show()
                 return@launch
             }
             val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
@@ -221,7 +225,7 @@ class MainActivity : ComponentActivity() {
             val dir = File(cacheDir, "export").apply { deleteRecursively(); mkdirs() }
             val file = File(dir, "export.pdf")
             runCatching { app.tabs.exportCopy(tabId, file, asPdf = true) }.onFailure {
-                Toast.makeText(this@MainActivity, "Could not export: ${it.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@MainActivity, getString(R.string.ui_export_failed, it.message), Toast.LENGTH_LONG).show()
                 return@launch
             }
             pendingExport = file
@@ -245,14 +249,14 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             app.ready.await()
             runCatching { app.tabs.open(uri, origin, mimeHint) }
-                .onFailure { Toast.makeText(this@MainActivity, it.message ?: "Cannot open file", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(this@MainActivity, it.message ?: getString(R.string.ui_cannot_open_file), Toast.LENGTH_LONG).show() }
         }
     }
 
     private fun reportSave(result: SaveResult) {
         val text = when (result) {
-            SaveResult.Saved -> "Saved"
-            is SaveResult.Failed -> "Save failed: ${result.message}"
+            SaveResult.Saved -> getString(R.string.ui_saved)
+            is SaveResult.Failed -> getString(R.string.ui_save_failed, result.message)
             else -> return
         }
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()

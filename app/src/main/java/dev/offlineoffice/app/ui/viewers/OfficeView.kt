@@ -43,6 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +53,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import dev.offlineoffice.app.OfficeApp
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.doc.DocumentKind
 import dev.offlineoffice.app.session.OfficeSession
 import dev.offlineoffice.app.ui.LocalDarkTheme
@@ -107,7 +110,7 @@ fun OfficeView(session: OfficeSession, onSave: () -> Unit, onReload: () -> Unit)
         if (session.readOnly) {
             Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
                 Text(
-                    "Opened read-only: this format can be viewed but not saved.",
+                    stringResource(R.string.ui_office_read_only_banner),
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -119,11 +122,11 @@ fun OfficeView(session: OfficeSession, onSave: () -> Unit, onReload: () -> Unit)
             Surface(color = MaterialTheme.colorScheme.tertiaryContainer) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Tip: tap the pencil button to edit. Long-press or double-tap a word to select it, then drag the handles. Long-press any toolbar button to see what it does.",
+                        stringResource(R.string.ui_office_edit_tip),
                         Modifier.weight(1f).padding(vertical = 8.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    TextButton(onClick = settings::dismissOfficeTip) { Text("Got it") }
+                    TextButton(onClick = settings::dismissOfficeTip) { Text(stringResource(R.string.ui_got_it)) }
                 }
             }
         }
@@ -132,11 +135,11 @@ fun OfficeView(session: OfficeSession, onSave: () -> Unit, onReload: () -> Unit)
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Edit, contentDescription = null, Modifier.size(20.dp))
                     Text(
-                        "You're in reading mode. To type, tap the pencil button at the bottom right of the page.",
+                        stringResource(R.string.ui_office_reading_mode_hint),
                         Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    TextButton(onClick = { editHint = false }) { Text("OK") }
+                    TextButton(onClick = { editHint = false }) { Text(stringResource(R.string.ui_ok)) }
                 }
             }
         }
@@ -144,11 +147,11 @@ fun OfficeView(session: OfficeSession, onSave: () -> Unit, onReload: () -> Unit)
             Surface(color = MaterialTheme.colorScheme.primaryContainer) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Tip: long-press the selected text for more options, like copy, cut and paste.",
+                        stringResource(R.string.ui_office_selection_tip),
                         Modifier.weight(1f).padding(vertical = 8.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    TextButton(onClick = { selectionHint = false }) { Text("OK") }
+                    TextButton(onClick = { selectionHint = false }) { Text(stringResource(R.string.ui_ok)) }
                 }
             }
         }
@@ -190,7 +193,7 @@ fun OfficeView(session: OfficeSession, onSave: () -> Unit, onReload: () -> Unit)
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(s.message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-                    Button(onClick = onReload, modifier = Modifier.padding(top = 16.dp)) { Text("Reload") }
+                    Button(onClick = onReload, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.ui_reload)) }
                 }
                 OfficeClient.State.Ready -> Unit
             }
@@ -198,7 +201,7 @@ fun OfficeView(session: OfficeSession, onSave: () -> Unit, onReload: () -> Unit)
         // Writer reports a live count (and the selection's) as the user types and selects; the
         // page is the one filling most of the screen. (Zoom buttons are in the page's own toolbar.)
         if (session.kind == DocumentKind.WORD && state == OfficeClient.State.Ready && !LocalFullScreen.current) {
-            val pageLine = page?.let { (current, count) -> "Page $current of $count" }
+            val pageLine = page?.let { (current, count) -> stringResource(R.string.ui_office_page_of, current, count) }
             listOfNotNull(pageLine, wordCount).takeIf { it.isNotEmpty() }?.joinToString("  ·  ")?.let { line ->
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                     Text(
@@ -240,35 +243,34 @@ private fun OfficeFindBar(document: OfficeClient, onClose: () -> Unit) {
 
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Close find") }
+            IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.ui_close_find)) }
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.weight(1f).focusRequester(focus),
-                placeholder = { Text("Find in document") },
+                placeholder = { Text(stringResource(R.string.ui_find_in_document)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { find() }),
                 trailingIcon = {
                     if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Clear") }
+                        IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, stringResource(R.string.ui_clear)) }
                     }
                 },
             )
             Text(
                 when (val c = count) {
                     null -> ""
-                    0 -> "No matches"
-                    1 -> "1 match"
-                    else -> "$c matches"
+                    0 -> stringResource(R.string.ui_office_no_matches)
+                    else -> pluralStringResource(R.plurals.ui_office_match_count, c, c)
                 },
                 Modifier.padding(horizontal = 8.dp),
                 style = MaterialTheme.typography.labelLarge,
             )
             val canStep = searched != null && count != 0
-            IconButton(onClick = { find(backward = true) }, enabled = canStep) { Icon(Icons.Outlined.KeyboardArrowUp, "Previous match") }
-            IconButton(onClick = { find() }, enabled = canStep) { Icon(Icons.Outlined.KeyboardArrowDown, "Next match") }
-            TextButton(onClick = { searched = null; find() }) { Text("Find") }
+            IconButton(onClick = { find(backward = true) }, enabled = canStep) { Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.ui_previous_match)) }
+            IconButton(onClick = { find() }, enabled = canStep) { Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.ui_next_match)) }
+            TextButton(onClick = { searched = null; find() }) { Text(stringResource(R.string.ui_find)) }
         }
     }
 }

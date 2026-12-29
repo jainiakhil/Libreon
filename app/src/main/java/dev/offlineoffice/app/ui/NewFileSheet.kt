@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.doc.DocumentKind
 import dev.offlineoffice.app.doc.NewFile
 import dev.offlineoffice.app.doc.NewFileType
@@ -49,12 +52,13 @@ import dev.offlineoffice.app.doc.NewFileType
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewFileSheet(onCreate: (NewFile) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
     var naming by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         LazyColumn(Modifier.padding(bottom = 16.dp)) {
             item {
                 Text(
-                    "New file",
+                    stringResource(R.string.ui_new_file_title),
                     Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge,
                 )
@@ -62,19 +66,19 @@ fun NewFileSheet(onCreate: (NewFile) -> Unit, onDismiss: () -> Unit) {
             NewFileType.Category.entries.forEach { category ->
                 item(key = category.name) {
                     Text(
-                        category.title,
+                        stringResource(category.title),
                         Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
                 items(NewFileType.entries.filter { it.category == category }, key = { it.name }) { type ->
-                    val kind = DocumentKind.detect(type.fileName, type.mimeType)
+                    val kind = DocumentKind.detect(type.fileName(context), type.mimeType)
                     ListItem(
-                        modifier = Modifier.clickable(role = Role.Button) { onCreate(NewFile.of(type)) },
+                        modifier = Modifier.clickable(role = Role.Button) { onCreate(NewFile.of(context, type)) },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         leadingContent = { Icon(kind?.icon ?: Icons.AutoMirrored.Outlined.InsertDriveFile, null) },
-                        headlineContent = { Text(type.label) },
+                        headlineContent = { Text(stringResource(type.label)) },
                         supportingContent = { Text(".${type.extension}") },
                     )
                 }
@@ -85,8 +89,8 @@ fun NewFileSheet(onCreate: (NewFile) -> Unit, onDismiss: () -> Unit) {
                     modifier = Modifier.clickable(role = Role.Button) { naming = true },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     leadingContent = { Icon(Icons.AutoMirrored.Outlined.InsertDriveFile, null) },
-                    headlineContent = { Text("Empty file…") },
-                    supportingContent = { Text("Name it with any extension, such as notes.txt or data.json") },
+                    headlineContent = { Text(stringResource(R.string.ui_new_empty_file_item)) },
+                    supportingContent = { Text(stringResource(R.string.ui_new_empty_file_subtitle)) },
                 )
             }
         }
@@ -99,7 +103,8 @@ fun NewFileSheet(onCreate: (NewFile) -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun EmptyFileDialog(onCreate: (NewFile) -> Unit, onDismiss: () -> Unit) {
     // The name is selected up to the extension, ready to type over.
-    var name by remember { mutableStateOf(TextFieldValue("Untitled.txt", TextRange(0, "Untitled".length))) }
+    val defaultName = stringResource(R.string.ui_new_empty_default_name)
+    var name by remember { mutableStateOf(TextFieldValue(defaultName, TextRange(0, defaultName.substringBeforeLast('.').length))) }
     val trimmed = name.text.trim()
     val ext = trimmed.substringAfterLast('.', "")
     val valid = trimmed.isNotEmpty() && ext.isNotEmpty() && trimmed.substringBeforeLast('.').isNotBlank() && '/' !in trimmed
@@ -107,23 +112,25 @@ private fun EmptyFileDialog(onCreate: (NewFile) -> Unit, onDismiss: () -> Unit) 
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Empty file") },
+        title = { Text(stringResource(R.string.ui_new_empty_file_title)) },
         text = {
             Column {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     modifier = Modifier.focusRequester(focus),
-                    label = { Text("File name") },
+                    label = { Text(stringResource(R.string.ui_new_file_name_label)) },
                     singleLine = true,
                     isError = trimmed.isNotEmpty() && !valid,
                     supportingText = {
                         Text(
-                            when {
-                                trimmed.isNotEmpty() && !valid -> "Add an extension, such as .txt"
-                                DocumentKind.detect(trimmed, NewFileType.mimeTypeFor(trimmed)) == null -> "Libreon will open it as plain text."
-                                else -> "The extension decides how Libreon opens it."
-                            },
+                            stringResource(
+                                when {
+                                    trimmed.isNotEmpty() && !valid -> R.string.ui_new_file_name_error
+                                    DocumentKind.detect(trimmed, NewFileType.mimeTypeFor(trimmed)) == null -> R.string.ui_new_file_name_plain_text_hint
+                                    else -> R.string.ui_new_file_name_extension_hint
+                                },
+                            ),
                         )
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -131,7 +138,7 @@ private fun EmptyFileDialog(onCreate: (NewFile) -> Unit, onDismiss: () -> Unit) 
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onCreate(NewFile.named(trimmed)) }, enabled = valid) { Text("Create") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onCreate(NewFile.named(trimmed)) }, enabled = valid) { Text(stringResource(R.string.ui_create)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) } },
     )
 }

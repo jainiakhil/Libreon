@@ -69,8 +69,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -115,6 +117,7 @@ fun AppRoot(
     val tabBar by settings.tabBar.collectAsState()
     val dark = LocalDarkTheme.current
     val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var showHome by remember { mutableStateOf(false) }
@@ -152,10 +155,10 @@ fun AppRoot(
     }
 
     fun handleSave(tab: TabEntity, result: SaveResult) = when (result) {
-        SaveResult.Saved -> onMessage("Saved ${tab.displayName}")
+        SaveResult.Saved -> onMessage(context.getString(R.string.ui_saved_file, tab.displayName))
         SaveResult.NeedsSaveAs -> onSaveAs(tab.id, tab.displayName)
         SaveResult.Conflict -> conflictTab = tab
-        is SaveResult.Failed -> onMessage("Save failed: ${result.message}")
+        is SaveResult.Failed -> onMessage(context.getString(R.string.ui_save_failed, result.message))
     }
 
     fun saveAdvice(tab: TabEntity) = ((sessions[tab.id] as? SessionState.Ready)?.session as? SaveAdvice)
@@ -192,21 +195,21 @@ fun AppRoot(
                     },
                     navigationIcon = {
                         if (active != null) {
-                            IconButton(onClick = { showHome = true }) { Icon(Icons.Outlined.Home, "Home") }
+                            IconButton(onClick = { showHome = true }) { Icon(Icons.Outlined.Home, stringResource(R.string.ui_home)) }
                         }
                     },
                     actions = {
                         if (active != null) {
                             IconButton(onClick = { tools(active)?.findRequests?.tryEmit(Unit) }, enabled = tools(active) != null) {
-                                Icon(Icons.Outlined.Search, "Find in document")
+                                Icon(Icons.Outlined.Search, stringResource(R.string.ui_find_in_document))
                             }
-                            IconButton(onClick = { save(active) }, enabled = active.dirty) { Icon(Icons.Outlined.Save, "Save") }
+                            IconButton(onClick = { save(active) }, enabled = active.dirty) { Icon(Icons.Outlined.Save, stringResource(R.string.ui_save)) }
                         }
                         if (wide && tabList.isNotEmpty()) {
                             IconButton(onClick = { settings.setTabBar(!tabBar) }) {
                                 Icon(
                                     if (tabBar) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                    if (tabBar) "Hide tab bar" else "Show tab bar",
+                                    stringResource(if (tabBar) R.string.ui_hide_tab_bar else R.string.ui_show_tab_bar),
                                 )
                             }
                         }
@@ -276,7 +279,7 @@ fun AppRoot(
                                 }
                             }
                         }
-                        is SessionState.Failed -> CenteredMessage("Could not open ${active.displayName}\n${state.message}")
+                        is SessionState.Failed -> CenteredMessage(stringResource(R.string.ui_open_tab_failed, active.displayName, state.message))
                         else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     }
                 }
@@ -293,7 +296,7 @@ fun AppRoot(
                 color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.6f),
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
             ) {
-                IconButton(onClick = { fullScreen = false }) { Icon(Icons.Outlined.FullscreenExit, "Exit full screen") }
+                IconButton(onClick = { fullScreen = false }) { Icon(Icons.Outlined.FullscreenExit, stringResource(R.string.ui_exit_full_screen)) }
             }
         }
     }
@@ -317,8 +320,8 @@ fun AppRoot(
     confirmClose?.let { tab ->
         AlertDialog(
             onDismissRequest = { confirmClose = null },
-            title = { Text("Save changes to ${tab.displayName}?") },
-            text = { Text("Your changes will be lost if you don't save them.") },
+            title = { Text(stringResource(R.string.ui_close_unsaved_title, tab.displayName)) },
+            text = { Text(stringResource(R.string.ui_close_unsaved_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmClose = null
@@ -330,12 +333,12 @@ fun AppRoot(
                             if (result == SaveResult.Saved) tabs.close(tab.id) else handleSave(tab, result)
                         }
                     }
-                }) { Text("Save") }
+                }) { Text(stringResource(R.string.ui_save)) }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { confirmClose = null; tabs.close(tab.id) }) { Text("Don't save") }
-                    TextButton(onClick = { confirmClose = null }) { Text("Cancel") }
+                    TextButton(onClick = { confirmClose = null; tabs.close(tab.id) }) { Text(stringResource(R.string.ui_dont_save)) }
+                    TextButton(onClick = { confirmClose = null }) { Text(stringResource(R.string.ui_cancel)) }
                 }
             },
         )
@@ -343,16 +346,16 @@ fun AppRoot(
     conflictTab?.let { tab ->
         AlertDialog(
             onDismissRequest = { conflictTab = null },
-            title = { Text("File changed elsewhere") },
-            text = { Text("${tab.displayName} was modified by another app since you opened it.") },
+            title = { Text(stringResource(R.string.ui_conflict_title)) },
+            text = { Text(stringResource(R.string.ui_conflict_message, tab.displayName)) },
             confirmButton = {
                 TextButton(onClick = {
                     conflictTab = null
                     scope.launch { handleSave(tab, tabs.overwrite(tab.id)) }
-                }) { Text("Overwrite") }
+                }) { Text(stringResource(R.string.ui_overwrite)) }
             },
             dismissButton = {
-                TextButton(onClick = { conflictTab = null; onSaveAs(tab.id, tab.displayName) }) { Text("Save as copy") }
+                TextButton(onClick = { conflictTab = null; onSaveAs(tab.id, tab.displayName) }) { Text(stringResource(R.string.ui_save_as_copy)) }
             },
         )
     }
@@ -371,9 +374,9 @@ fun AppRoot(
     if (showSettings) SettingsScreen(settings, onLicenses = { showLicenses = true }, onDismiss = { showSettings = false })
     confirmDiscard?.let { tab ->
         ConfirmDialog(
-            title = "Discard changes to ${tab.displayName}?",
-            text = "Your edits since the last save will be lost and the document reopens as it was saved.",
-            confirm = "Discard",
+            title = stringResource(R.string.ui_discard_title, tab.displayName),
+            text = stringResource(R.string.ui_discard_message),
+            confirm = stringResource(R.string.ui_discard),
             onConfirm = { confirmDiscard = null; tabs.discardChanges(tab.id) },
             onDismiss = { confirmDiscard = null },
         )
@@ -381,23 +384,22 @@ fun AppRoot(
     if (confirmCloseAll) {
         val unsaved = tabList.count { it.dirty }
         ConfirmDialog(
-            title = "Close all tabs?",
+            title = stringResource(R.string.ui_close_all_title),
             text = if (unsaved > 0) {
-                "$unsaved ${if (unsaved == 1) "tab has" else "tabs have"} unsaved changes, which will be lost."
+                pluralStringResource(R.plurals.ui_close_all_unsaved_message, unsaved, unsaved)
             } else {
-                "All ${tabList.size} open documents will be closed. You can reopen them from Recently closed."
+                stringResource(R.string.ui_close_all_message, tabList.size)
             },
-            confirm = "Close all",
+            confirm = stringResource(R.string.ui_close_all),
             onConfirm = { confirmCloseAll = false; showHome = false; tabs.closeAll() },
             onDismiss = { confirmCloseAll = false },
         )
     }
     if (confirmClearHome) {
         ConfirmDialog(
-            title = "Clear Home?",
-            text = "This closes every open tab and removes all recent and recently closed files from Home. " +
-                "Unsaved changes are lost. Your files themselves are not deleted.",
-            confirm = "Clear",
+            title = stringResource(R.string.ui_clear_home_title),
+            text = stringResource(R.string.ui_clear_home_message),
+            confirm = stringResource(R.string.ui_clear),
             onConfirm = { confirmClearHome = false; tabs.clearHome() },
             onDismiss = { confirmClearHome = false },
         )
@@ -437,61 +439,61 @@ private fun OverflowMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { expanded = true }) { Icon(Icons.Outlined.MoreVert, "More") }
+        IconButton(onClick = { expanded = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.ui_more)) }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
-                text = { Text("Open…") },
+                text = { Text(stringResource(R.string.ui_menu_open)) },
                 leadingIcon = { Icon(Icons.Outlined.FolderOpen, null) },
                 onClick = { expanded = false; onOpen() },
             )
             DropdownMenuItem(
-                text = { Text("New file…") },
+                text = { Text(stringResource(R.string.ui_menu_new_file)) },
                 leadingIcon = { Icon(Icons.AutoMirrored.Outlined.NoteAdd, null) },
                 onClick = { expanded = false; onNew() },
             )
             if (hasActive) {
                 DropdownMenuItem(
-                    text = { Text("Save as…") },
+                    text = { Text(stringResource(R.string.ui_menu_save_as)) },
                     leadingIcon = { Icon(Icons.Outlined.SaveAs, null) },
                     onClick = { expanded = false; onSaveAs() },
                 )
                 DropdownMenuItem(
-                    text = { Text("Share") },
+                    text = { Text(stringResource(R.string.ui_menu_share)) },
                     leadingIcon = { Icon(Icons.Outlined.Share, null) },
                     onClick = { expanded = false; onShare(false) },
                 )
                 onPageImages?.let { images ->
                     DropdownMenuItem(
-                        text = { Text("Save pages as images") },
+                        text = { Text(stringResource(R.string.ui_menu_save_pages_as_images)) },
                         leadingIcon = { Icon(Icons.Outlined.Image, null) },
                         onClick = { expanded = false; images() },
                     )
                 }
                 onExportPdf?.let { export ->
                     DropdownMenuItem(
-                        text = { Text("Share as PDF") },
+                        text = { Text(stringResource(R.string.ui_menu_share_as_pdf)) },
                         leadingIcon = { Icon(Icons.Outlined.PictureAsPdf, null) },
                         onClick = { expanded = false; onShare(true) },
                     )
                     DropdownMenuItem(
-                        text = { Text("Export as PDF…") },
+                        text = { Text(stringResource(R.string.ui_menu_export_as_pdf)) },
                         leadingIcon = { Icon(Icons.Outlined.SaveAlt, null) },
                         onClick = { expanded = false; export() },
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text("Full screen") },
+                    text = { Text(stringResource(R.string.ui_menu_full_screen)) },
                     leadingIcon = { Icon(Icons.Outlined.Fullscreen, null) },
                     onClick = { expanded = false; onFullScreen() },
                 )
                 DropdownMenuItem(
-                    text = { Text("Word count") },
+                    text = { Text(stringResource(R.string.ui_menu_word_count)) },
                     leadingIcon = { Icon(Icons.Outlined.Numbers, null) },
                     onClick = { expanded = false; onWordCount() },
                 )
                 if (lightPages != null) {
                     DropdownMenuItem(
-                        text = { Text("Light pages") },
+                        text = { Text(stringResource(R.string.ui_menu_light_pages)) },
                         leadingIcon = { Icon(Icons.Outlined.LightMode, null) },
                         trailingIcon = { Checkbox(checked = lightPages, onCheckedChange = null) },
                         onClick = { expanded = false; onLightPages(!lightPages) },
@@ -499,33 +501,33 @@ private fun OverflowMenu(
                 }
                 onDiscard?.let { discard ->
                     DropdownMenuItem(
-                        text = { Text("Discard changes") },
+                        text = { Text(stringResource(R.string.ui_menu_discard_changes)) },
                         leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Undo, null) },
                         onClick = { expanded = false; discard() },
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text("Close tab") },
+                    text = { Text(stringResource(R.string.ui_menu_close_tab)) },
                     leadingIcon = { Icon(Icons.Outlined.Close, null) },
                     onClick = { expanded = false; onClose() },
                 )
             }
             onCloseAll?.let { closeAll ->
                 DropdownMenuItem(
-                    text = { Text("Close all tabs") },
+                    text = { Text(stringResource(R.string.ui_menu_close_all_tabs)) },
                     leadingIcon = { Icon(Icons.Outlined.ClearAll, null) },
                     onClick = { expanded = false; closeAll() },
                 )
             }
             onClearHome?.let { clear ->
                 DropdownMenuItem(
-                    text = { Text("Clear Home") },
+                    text = { Text(stringResource(R.string.ui_menu_clear_home)) },
                     leadingIcon = { Icon(Icons.Outlined.CleaningServices, null) },
                     onClick = { expanded = false; clear() },
                 )
             }
             DropdownMenuItem(
-                text = { Text("Settings") },
+                text = { Text(stringResource(R.string.ui_settings)) },
                 leadingIcon = { Icon(Icons.Outlined.Settings, null) },
                 onClick = { expanded = false; onSettings() },
             )
@@ -574,7 +576,7 @@ private fun ConfirmDialog(title: String, text: String, confirm: String, onConfir
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) } },
     )
 }
 
@@ -582,9 +584,9 @@ private fun ConfirmDialog(title: String, text: String, confirm: String, onConfir
 private fun RestoredBanner(onKeep: () -> Unit, onDiscard: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Unsaved changes were restored.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = onDiscard) { Text("Discard") }
-            TextButton(onClick = onKeep) { Text("Keep") }
+            Text(stringResource(R.string.ui_restored_banner_message), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = onDiscard) { Text(stringResource(R.string.ui_discard)) }
+            TextButton(onClick = onKeep) { Text(stringResource(R.string.ui_keep)) }
         }
     }
 }

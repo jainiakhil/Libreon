@@ -2,6 +2,8 @@
 package dev.offlineoffice.app.data
 
 import android.content.Context
+import androidx.annotation.StringRes
+import dev.offlineoffice.app.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,7 +11,11 @@ import kotlinx.coroutines.flow.update
 
 /** App preferences, kept in SharedPreferences and exposed as state. */
 class Settings(context: Context) {
-    enum class ThemeMode(val label: String) { SYSTEM("Follow system"), LIGHT("Light"), DARK("Dark") }
+    enum class ThemeMode(@StringRes val label: Int) {
+        SYSTEM(R.string.ui_theme_system),
+        LIGHT(R.string.ui_theme_light),
+        DARK(R.string.ui_theme_dark),
+    }
 
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 

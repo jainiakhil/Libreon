@@ -82,65 +82,65 @@ fun SettingsScreen(settings: Settings, onLicenses: () -> Unit, onDismiss: () -> 
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("Settings") },
-                    navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } },
+                    title = { Text(stringResource(R.string.ui_settings)) },
+                    navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.ui_back)) } },
                 )
             },
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
-                SectionTitle("Appearance")
+                SectionTitle(stringResource(R.string.ui_settings_appearance))
                 Column(Modifier.selectableGroup()) {
                     Settings.ThemeMode.entries.forEach { mode ->
                         ListItem(
                             modifier = Modifier.selectable(selected = theme == mode, role = Role.RadioButton) { settings.setTheme(mode) },
-                            headlineContent = { Text(mode.label) },
-                            supportingContent = if (mode == Settings.ThemeMode.SYSTEM) ({ Text("Light or dark, as set on this device") }) else null,
+                            headlineContent = { Text(stringResource(mode.label)) },
+                            supportingContent = if (mode == Settings.ThemeMode.SYSTEM) ({ Text(stringResource(R.string.ui_theme_system_description)) }) else null,
                             leadingContent = { RadioButton(selected = theme == mode, onClick = null) },
                         )
                     }
                 }
                 Text(
-                    "Office documents follow the app theme. To read one document with light pages while the app is dark, use Light pages in its menu.",
+                    stringResource(R.string.ui_settings_theme_office_note),
                     Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                SectionTitle("Tabs")
+                SectionTitle(stringResource(R.string.ui_settings_tabs))
                 ListItem(
                     modifier = Modifier.toggleable(value = tabBar, role = Role.Switch) { settings.setTabBar(it) },
-                    headlineContent = { Text("Tab bar on wide screens") },
-                    supportingContent = { Text("Shown in landscape and on tablets. The arrow button in the top bar also hides it.") },
+                    headlineContent = { Text(stringResource(R.string.ui_settings_tab_bar)) },
+                    supportingContent = { Text(stringResource(R.string.ui_settings_tab_bar_description)) },
                     trailingContent = { Switch(checked = tabBar, onCheckedChange = null) },
                 )
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                SectionTitle("Fonts")
+                SectionTitle(stringResource(R.string.ui_settings_fonts))
                 FontSettings()
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                SectionTitle("Tips")
+                SectionTitle(stringResource(R.string.ui_settings_tips))
                 ListItem(
                     modifier = Modifier.selectable(selected = false, role = Role.Button) {
                         settings.resetTips()
-                        Toast.makeText(context, "Tips will show again", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.ui_settings_tips_reset_toast, Toast.LENGTH_SHORT).show()
                     },
-                    headlineContent = { Text("Show all tips again") },
-                    supportingContent = { Text("The tips shown the first few times you use Libreon, such as how to select text while editing") },
+                    headlineContent = { Text(stringResource(R.string.ui_settings_show_tips_again)) },
+                    supportingContent = { Text(stringResource(R.string.ui_settings_show_tips_again_description)) },
                     leadingContent = { Icon(Icons.Outlined.Lightbulb, null) },
                 )
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                SectionTitle("About")
+                SectionTitle(stringResource(R.string.ui_settings_about))
                 ListItem(
-                    headlineContent = { Text("${stringResource(R.string.app_name)} $version") },
-                    supportingContent = { Text("${stringResource(R.string.app_tagline)}. Fully offline: no internet permission, no accounts, no analytics.") },
+                    headlineContent = { Text(stringResource(R.string.ui_settings_version, stringResource(R.string.app_name), version)) },
+                    supportingContent = { Text(stringResource(R.string.ui_settings_about_description, stringResource(R.string.app_tagline))) },
                 )
                 ListItem(
                     modifier = Modifier.selectable(selected = false, role = Role.Button, onClick = onLicenses),
-                    headlineContent = { Text("Open-source licenses") },
+                    headlineContent = { Text(stringResource(R.string.ui_open_source_licenses)) },
                 )
                 ListItem(
                     modifier = Modifier.selectable(selected = false, role = Role.Button) { openInBrowser(context, ISSUES_URL) },
-                    headlineContent = { Text("Report a problem or suggest a feature") },
-                    supportingContent = { Text("Opens Libreon on GitHub in your browser") },
+                    headlineContent = { Text(stringResource(R.string.ui_settings_report_problem)) },
+                    supportingContent = { Text(stringResource(R.string.ui_settings_report_problem_description)) },
                     leadingContent = { Icon(Icons.Outlined.BugReport, null) },
                 )
                 CoffeeBanner(onClick = { openInBrowser(context, COFFEE_URL) })
@@ -168,7 +168,7 @@ private fun openInBrowser(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
     } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, "No browser found to open $url", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(R.string.ui_no_browser_for_url, url), Toast.LENGTH_LONG).show()
     }
 }
 
@@ -185,13 +185,13 @@ private fun CoffeeBanner(onClick: () -> Unit) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.LocalCafe, null, Modifier.size(36.dp))
             Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                Text("Enjoying Libreon?", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.ui_settings_coffee_title), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "It's free, with no ads or subscriptions. If it helps you, you can buy me a coffee.",
+                    stringResource(R.string.ui_settings_coffee_description),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Icon(Icons.AutoMirrored.Outlined.OpenInNew, "Opens in your browser", Modifier.size(20.dp))
+            Icon(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.ui_opens_in_browser), Modifier.size(20.dp))
         }
     }
 }

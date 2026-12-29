@@ -35,8 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import dev.offlineoffice.app.R
 
 /**
  * Find/replace state shared by the bar and the views. [matches] are character offsets in the
@@ -57,11 +59,15 @@ class FindState {
     var capped by mutableStateOf(false)
 
     val countLabel: String
-        get() = when {
+        @Composable get() = when {
             query.isEmpty() -> ""
             progress != null -> "…"
-            matches.isEmpty() -> "No results"
-            else -> "${if (current >= 0) current + 1 else 0} of ${matches.size}${if (capped) "+" else ""}"
+            matches.isEmpty() -> stringResource(R.string.ui_find_no_results)
+            else -> stringResource(
+                R.string.ui_find_count_position,
+                if (current >= 0) current + 1 else 0,
+                "${matches.size}${if (capped) "+" else ""}",
+            )
         }
 }
 
@@ -85,7 +91,7 @@ fun FindReplaceBar(
                     value = find.query,
                     onValueChange = { find.query = it },
                     modifier = Modifier.weight(1f).focusRequester(focus),
-                    placeholder = { Text("Find") },
+                    placeholder = { Text(stringResource(R.string.ui_find)) },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     suffix = { Text(find.countLabel, style = MaterialTheme.typography.labelMedium) },
@@ -93,32 +99,32 @@ fun FindReplaceBar(
                     keyboardActions = KeyboardActions(onSearch = { onNext() }),
                 )
                 IconButton(onClick = onPrevious, enabled = find.matches.isNotEmpty()) {
-                    Icon(Icons.Outlined.KeyboardArrowUp, "Previous match")
+                    Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.ui_previous_match))
                 }
                 IconButton(onClick = onNext, enabled = find.matches.isNotEmpty()) {
-                    Icon(Icons.Outlined.KeyboardArrowDown, "Next match")
+                    Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.ui_next_match))
                 }
                 if (canReplace) {
                     IconButton(onClick = { find.replaceVisible = !find.replaceVisible }) {
                         Icon(
                             if (find.replaceVisible) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore,
-                            if (find.replaceVisible) "Hide replace" else "Show replace",
+                            stringResource(if (find.replaceVisible) R.string.ui_find_hide_replace else R.string.ui_find_show_replace),
                         )
                     }
                 }
-                IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Close find") }
+                IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, stringResource(R.string.ui_close_find)) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(
                     selected = find.matchCase,
                     onClick = { find.matchCase = !find.matchCase },
-                    label = { Text("Match case") },
+                    label = { Text(stringResource(R.string.ui_find_match_case)) },
                 )
                 Spacer(Modifier.width(8.dp))
                 if (canReplace && find.replaceVisible) {
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onReplace, enabled = find.current >= 0) { Text("Replace") }
-                    TextButton(onClick = onReplaceAll, enabled = find.matches.isNotEmpty()) { Text("Replace all") }
+                    TextButton(onClick = onReplace, enabled = find.current >= 0) { Text(stringResource(R.string.ui_find_replace)) }
+                    TextButton(onClick = onReplaceAll, enabled = find.matches.isNotEmpty()) { Text(stringResource(R.string.ui_find_replace_all)) }
                 }
             }
             if (canReplace && find.replaceVisible) {
@@ -126,7 +132,7 @@ fun FindReplaceBar(
                     value = find.replacement,
                     onValueChange = { find.replacement = it },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    placeholder = { Text("Replace with") },
+                    placeholder = { Text(stringResource(R.string.ui_find_replace_with)) },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
                 )

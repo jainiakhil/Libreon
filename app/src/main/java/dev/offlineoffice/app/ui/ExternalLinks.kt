@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import dev.offlineoffice.app.R
 
 /**
  * Hands a link from a document (web page, e-mail address or phone number) to whichever app
@@ -17,8 +18,8 @@ fun openExternalLink(context: Context, uri: String) {
     try {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, if (mail) "No e-mail app is installed" else "No app can open this link", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, if (mail) R.string.ui_no_email_app else R.string.ui_no_app_for_link, Toast.LENGTH_SHORT).show()
     } catch (_: SecurityException) {
-        Toast.makeText(context, "No app can open this link", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, R.string.ui_no_app_for_link, Toast.LENGTH_SHORT).show()
     }
 }

@@ -25,8 +25,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Text
+import dev.offlineoffice.app.R
 import dev.offlineoffice.office.OfficeFonts
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -62,9 +64,9 @@ fun FontSettings() {
                     try {
                         added += OfficeFonts.add(context, uri)
                     } catch (e: IOException) {
-                        problems += e.message ?: "A file could not be added."
+                        problems += e.message ?: context.getString(R.string.ui_font_add_error)
                     } catch (e: SecurityException) {
-                        problems += "A file could not be read."
+                        problems += context.getString(R.string.ui_font_read_error)
                     }
                 }
             }
@@ -72,8 +74,8 @@ fun FontSettings() {
             busy = false
             val done = when (added.size) {
                 0 -> null
-                1 -> "Added ${added[0]}. Documents opened from now on can use it."
-                else -> "Added ${added.size} fonts. Documents opened from now on can use them."
+                1 -> context.getString(R.string.ui_font_added_one, added[0])
+                else -> context.getString(R.string.ui_fonts_added, added.size)
             }
             if (problems.isEmpty()) {
                 Toast.makeText(context, done, Toast.LENGTH_LONG).show()
@@ -86,8 +88,8 @@ fun FontSettings() {
     report?.let { text ->
         AlertDialog(
             onDismissRequest = { report = null },
-            confirmButton = { TextButton(onClick = { report = null }) { Text("OK") } },
-            title = { Text("Adding fonts") },
+            confirmButton = { TextButton(onClick = { report = null }) { Text(stringResource(R.string.ui_ok)) } },
+            title = { Text(stringResource(R.string.ui_fonts_adding_title)) },
             text = { Text(text) },
         )
     }
@@ -95,9 +97,9 @@ fun FontSettings() {
     Column {
         ListItem(
             modifier = Modifier.selectable(selected = false, enabled = !busy, role = Role.Button) { pick.launch(arrayOf("*/*")) },
-            headlineContent = { Text(if (busy) "Adding fonts…" else "Add fonts") },
+            headlineContent = { Text(stringResource(if (busy) R.string.ui_fonts_adding else R.string.ui_fonts_add)) },
             supportingContent = {
-                Text("Font files (.ttf, .otf or .ttc) for Word, Excel and PowerPoint documents, for example for your language or a font a document uses")
+                Text(stringResource(R.string.ui_fonts_add_description))
             },
             leadingContent = { Icon(Icons.Outlined.FontDownload, null) },
         )
@@ -111,9 +113,9 @@ fun FontSettings() {
                         scope.launch {
                             withContext(Dispatchers.IO) { OfficeFonts.remove(font) }
                             reload()
-                            Toast.makeText(context, "Removed ${font.name}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.ui_font_removed, font.name), Toast.LENGTH_SHORT).show()
                         }
-                    }) { Icon(Icons.Outlined.Delete, "Remove ${font.name}") }
+                    }) { Icon(Icons.Outlined.Delete, stringResource(R.string.ui_font_remove, font.name)) }
                 },
             )
         }

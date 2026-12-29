@@ -30,6 +30,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.session.TextSession
 import dev.offlineoffice.app.text.LineIndex
 import java.util.Locale
@@ -116,9 +118,9 @@ fun IndexingMessage(progress: Float, error: String?) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (error != null) {
-            Text("Could not read the file: $error", style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.ui_text_index_error, error), style = MaterialTheme.typography.bodyLarge)
         } else {
-            Text("Indexing lines…", style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.ui_text_indexing), style = MaterialTheme.typography.bodyLarge)
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
         }
     }
@@ -134,19 +136,19 @@ fun HugeFileChooser(sizeBytes: Long, onHead: () -> Unit, onTail: () -> Unit) {
     ) {
         Icon(Icons.Outlined.WarningAmber, null, tint = MaterialTheme.colorScheme.error)
         Text(
-            "This file is ${formatSize(sizeBytes)}.",
+            stringResource(R.string.ui_text_huge_file_title, formatSize(sizeBytes)),
             Modifier.padding(top = 12.dp),
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
-            "Files over 50 MB are too large to open whole. You can view the beginning or the end, read-only.",
+            stringResource(R.string.ui_text_huge_file_message),
             Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
         Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onHead) { Text("View first 4 MB") }
-            OutlinedButton(onClick = onTail) { Text("View last 4 MB") }
+            Button(onClick = onHead) { Text(stringResource(R.string.ui_text_huge_view_head)) }
+            OutlinedButton(onClick = onTail) { Text(stringResource(R.string.ui_text_huge_view_tail)) }
         }
     }
 }

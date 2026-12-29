@@ -46,13 +46,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.doc.DocumentKind
 import dev.offlineoffice.app.session.TextSession
 import dev.offlineoffice.app.session.TextSession.Mode
@@ -353,27 +354,34 @@ private fun Toolbar(
     val mode = session.mode
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (editable) {
-            IconButton(onClick = session::undo, enabled = session.canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, "Undo") }
-            IconButton(onClick = session::redo, enabled = session.canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, "Redo") }
+            IconButton(onClick = session::undo, enabled = session.canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.ui_text_undo)) }
+            IconButton(onClick = session::redo, enabled = session.canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.ui_text_redo)) }
         }
         if (mode !is Mode.Huge) {
             IconButton(onClick = onFind, enabled = pane == Pane.TEXT || pane == Pane.SPLIT || !editable) {
-                Icon(Icons.Outlined.Search, "Find and replace")
+                Icon(Icons.Outlined.Search, stringResource(R.string.ui_text_find_and_replace))
             }
         }
         if (editable) {
             when (session.kind) {
                 DocumentKind.MARKDOWN -> PaneSwitch(
-                    options = listOfNotNull(Pane.TEXT to "Edit", Pane.PREVIEW to "Preview", (Pane.SPLIT to "Split").takeIf { wide }),
+                    options = listOfNotNull(
+                        Pane.TEXT to stringResource(R.string.ui_text_pane_edit),
+                        Pane.PREVIEW to stringResource(R.string.ui_text_pane_preview),
+                        (Pane.SPLIT to stringResource(R.string.ui_text_pane_split)).takeIf { wide },
+                    ),
                     selected = pane,
                     onSelect = { session.pane = it },
                 )
                 DocumentKind.CSV -> PaneSwitch(
-                    options = listOf(Pane.TEXT to "Text", Pane.TABLE to "Table"),
+                    options = listOf(
+                        Pane.TEXT to stringResource(R.string.ui_text_pane_text),
+                        Pane.TABLE to stringResource(R.string.ui_text_pane_table),
+                    ),
                     selected = pane,
                     onSelect = { session.pane = it },
                 )
-                else -> if (session.isJson) TextButton(onClick = onFormatJson) { Text("Format") }
+                else -> if (session.isJson) TextButton(onClick = onFormatJson) { Text(stringResource(R.string.ui_text_format_json)) }
             }
         } else {
             ReadOnlyBadge(mode)
@@ -400,11 +408,13 @@ private fun PaneSwitch(options: List<Pair<Pane, String>>, selected: Pane, onSele
 @Composable
 private fun ReadOnlyBadge(mode: Mode) {
     val window = (mode as? Mode.ReadOnly)?.window
-    val suffix = when (window) {
-        TextSession.Window.HEAD -> " · first 4 MB"
-        TextSession.Window.TAIL -> " · last 4 MB"
-        else -> ""
-    }
+    val badgeText = stringResource(
+        when (window) {
+            TextSession.Window.HEAD -> R.string.ui_text_read_only_badge_head
+            TextSession.Window.TAIL -> R.string.ui_text_read_only_badge_tail
+            else -> R.string.ui_text_read_only_badge
+        },
+    )
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
         shape = MaterialTheme.shapes.small,
@@ -412,43 +422,45 @@ private fun ReadOnlyBadge(mode: Mode) {
     ) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Lock, null, Modifier.padding(end = 4.dp).width(16.dp))
-            Text("Read-only (large file)$suffix", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(badgeText, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
 private fun MoreMenu(session: TextSession, canGoToLine: Boolean, onGoToLine: () -> Unit, onEncoding: () -> Unit) {
+    val onState = stringResource(R.string.ui_state_on)
+    val offState = stringResource(R.string.ui_state_off)
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, "Text options") }
+        IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.ui_text_options)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
-                text = { Text("Go to line…") },
+                text = { Text(stringResource(R.string.ui_text_go_to_line_menu)) },
                 enabled = canGoToLine,
                 onClick = { open = false; onGoToLine() },
             )
             DropdownMenuItem(
-                text = { Text("Word wrap") },
+                text = { Text(stringResource(R.string.ui_text_word_wrap)) },
                 trailingIcon = { if (session.wrap) Icon(Icons.Outlined.Check, null) },
                 onClick = { session.wrap = !session.wrap; open = false },
                 modifier = Modifier.semantics {
                     role = Role.Checkbox
-                    stateDescription = if (session.wrap) "On" else "Off"
+                    stateDescription = if (session.wrap) onState else offState
                 },
             )
             DropdownMenuItem(
-                text = { Text("Monospace font") },
+                text = { Text(stringResource(R.string.ui_text_monospace_font)) },
                 trailingIcon = { if (session.monospace) Icon(Icons.Outlined.Check, null) },
                 onClick = { session.monospace = !session.monospace; open = false },
                 modifier = Modifier.semantics {
                     role = Role.Checkbox
-                    stateDescription = if (session.monospace) "On" else "Off"
+                    stateDescription = if (session.monospace) onState else offState
                 },
             )
-            DropdownMenuItem(text = { Text("Encoding and line endings…") }, onClick = { open = false; onEncoding() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.ui_text_encoding_menu)) }, onClick = { open = false; onEncoding() })
             if ((session.mode as? Mode.ReadOnly)?.window.let { it == TextSession.Window.HEAD || it == TextSession.Window.TAIL }) {
-                DropdownMenuItem(text = { Text("Choose beginning or end…") }, onClick = { open = false; session.closeWindow() })
+                DropdownMenuItem(text = { Text(stringResource(R.string.ui_text_choose_window_menu)) }, onClick = { open = false; session.closeWindow() })
             }
         }
     }
@@ -460,23 +472,36 @@ private fun StatusLine(session: TextSession, stats: EditorStats, readOnlyLines: 
     val left = when (val mode = session.mode) {
         Mode.Editable -> {
             if (stats.hasSelection) {
-                "Selected: ${nf.format(stats.selectedWords)} of ${nf.format(stats.words)} words, ${nf.format(stats.selectedChars)} chars"
+                stringResource(
+                    R.string.ui_text_status_selected,
+                    nf.format(stats.selectedWords),
+                    nf.format(stats.words),
+                    nf.format(stats.selectedChars),
+                )
             } else {
-                "Ln ${nf.format(stats.line)}, Col ${nf.format(stats.column)} · ${nf.format(stats.words)} words · ${nf.format(stats.chars)} chars"
+                stringResource(
+                    R.string.ui_text_status_cursor,
+                    nf.format(stats.line),
+                    nf.format(stats.column),
+                    nf.format(stats.words),
+                    nf.format(stats.chars),
+                )
             }
         }
-        is Mode.ReadOnly -> (readOnlyLines?.let { "${nf.format(it)} lines · " } ?: "") + formatSize(mode.sizeBytes)
+        is Mode.ReadOnly -> readOnlyLines?.let {
+            stringResource(R.string.ui_text_status_read_only_lines, nf.format(it), formatSize(mode.sizeBytes))
+        } ?: formatSize(mode.sizeBytes)
         is Mode.Huge -> formatSize(mode.sizeBytes)
     }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(left, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (session.lossy) {
-                Text("Undecodable bytes replaced", Modifier.padding(end = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.ui_text_lossy_warning), Modifier.padding(end = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
             Text(
                 session.format.label,
-                Modifier.clickable(role = Role.Button, onClickLabel = "Change encoding and line endings", onClick = onEncoding).padding(vertical = 2.dp),
+                Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_text_change_encoding_action), onClick = onEncoding).padding(vertical = 2.dp),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,

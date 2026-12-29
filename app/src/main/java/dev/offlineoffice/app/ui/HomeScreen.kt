@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.offlineoffice.app.ui
 
+import android.content.Context
 import android.net.Uri
 import android.text.format.DateUtils
 import android.text.format.Formatter
@@ -90,11 +91,11 @@ fun HomeScreen(tabs: TabManager, onOpen: () -> Unit, onNew: () -> Unit, onSelect
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
                 Button(onClick = onOpen) {
                     Icon(Icons.Outlined.FolderOpen, null)
-                    Text("  Open a document")
+                    Text(stringResource(R.string.ui_home_open_document))
                 }
                 OutlinedButton(onClick = onNew) {
                     Icon(Icons.AutoMirrored.Outlined.NoteAdd, null)
-                    Text("  New")
+                    Text(stringResource(R.string.ui_home_new))
                 }
             }
         }
@@ -104,12 +105,12 @@ fun HomeScreen(tabs: TabManager, onOpen: () -> Unit, onNew: () -> Unit, onSelect
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    placeholder = { Text("Search open, recent and closed files") },
+                    placeholder = { Text(stringResource(R.string.ui_home_search_placeholder)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, null) },
                     trailingIcon = if (query.isNotEmpty()) {
                         {
                             IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Outlined.Clear, "Clear")
+                                Icon(Icons.Outlined.Clear, stringResource(R.string.ui_clear))
                             }
                         }
                     } else null,
@@ -124,71 +125,76 @@ fun HomeScreen(tabs: TabManager, onOpen: () -> Unit, onNew: () -> Unit, onSelect
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        "No files match \"$query\"",
+                        stringResource(R.string.ui_home_no_matches, query),
                         style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(8.dp))
                     TextButton(onClick = onOpen) {
-                        Text("Search on device")
+                        Text(stringResource(R.string.ui_home_search_on_device))
                     }
                 }
             }
         } else {
             if (filteredOpen.isNotEmpty()) {
-                item { SectionHeader("Open tabs") }
+                item { SectionHeader(stringResource(R.string.ui_home_section_open_tabs)) }
                 items(filteredOpen, key = { "tab-" + it.id }) { tab ->
                     ListItem(
                         modifier = Modifier.clickable(role = Role.Button) { onSelectTab(tab.id) },
                         leadingContent = { Icon(tab.kind.icon, null) },
                         headlineContent = { Text(tab.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = if (tab.dirty) ({ Text("Unsaved changes") }) else null,
+                        supportingContent = if (tab.dirty) ({ Text(stringResource(R.string.ui_unsaved_changes)) }) else null,
                     )
                 }
             }
             if (filteredRecents.isNotEmpty()) {
-                item { SectionHeader("Recent") }
+                item { SectionHeader(stringResource(R.string.ui_home_section_recent)) }
                 items(filteredRecents, key = { "recent-" + it.uri }) { recent ->
                     ListItem(
                         modifier = Modifier.clickable(role = Role.Button) {
                             scope.launch {
                                 runCatching { tabs.openRecent(Uri.parse(recent.uri), recent.mimeType) }
-                                    .onSuccess { reportReopen(it, recent.displayName, onMessage) }
-                                    .onFailure { onMessage("Cannot reopen ${recent.displayName}: it may have moved or been deleted") }
+                                    .onSuccess { reportReopen(context, it, recent.displayName, onMessage) }
+                                    .onFailure { onMessage(context.getString(R.string.ui_cannot_reopen_file, recent.displayName)) }
                             }
                         },
                         leadingContent = { Icon(recent.kind.icon, null) },
                         headlineContent = { Text(recent.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = {
-                            val size = recent.size?.let { Formatter.formatShortFileSize(context, it) + " · " }.orEmpty()
                             val time = DateUtils.getRelativeTimeSpanString(recent.lastOpenedAt)
+                            val meta = recent.size?.let {
+                                stringResource(R.string.ui_home_recent_size_time, Formatter.formatShortFileSize(context, it), time)
+                            } ?: time.toString()
                             // Files opened from another app reopen from Libreon's own copy.
                             val hasCopy = remember(recent.uri, recent.lastOpenedAt) { !recent.reopenable && tabs.hasRecentCopy(recent.uri) }
-                            val note = when {
-                                recent.reopenable -> ""
-                                hasCopy -> " · opens Libreon's copy"
-                                else -> " · re-pick to open"
-                            }
-                            Text(size + time + note)
+                            Text(
+                                when {
+                                    recent.reopenable -> meta
+                                    hasCopy -> stringResource(R.string.ui_home_recent_copy, meta)
+                                    else -> stringResource(R.string.ui_home_recent_repick, meta)
+                                },
+                            )
                         },
-                        trailingContent = if (recent.pinned) ({ Icon(Icons.Outlined.PushPin, "Pinned") }) else null,
+                        trailingContent = if (recent.pinned) ({ Icon(Icons.Outlined.PushPin, stringResource(R.string.ui_home_pinned)) }) else null,
                     )
                 }
             }
             if (filteredClosed.isNotEmpty()) {
-                item { SectionHeader("Recently closed") }
+                item { SectionHeader(stringResource(R.string.ui_home_section_recently_closed)) }
                 items(filteredClosed, key = { "closed-" + it.id }) { tab ->
                     ListItem(
                         modifier = Modifier.clickable(role = Role.Button) {
                             scope.launch {
                                 runCatching { tabs.reopen(tab) }
-                                    .onSuccess { reportReopen(it, tab.displayName, onMessage) }
-                                    .onFailure { onMessage("Cannot reopen ${tab.displayName}: it may have moved or been deleted") }
+                                    .onSuccess { reportReopen(context, it, tab.displayName, onMessage) }
+                                    .onFailure { onMessage(context.getString(R.string.ui_cannot_reopen_file, tab.displayName)) }
                             }
                         },
                         leadingContent = { Icon(tab.kind.icon, null) },
                         headlineContent = { Text(tab.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text("Closed " + DateUtils.getRelativeTimeSpanString(tab.closedAt ?: 0)) },
+                        supportingContent = {
+                            Text(stringResource(R.string.ui_home_closed_time, DateUtils.getRelativeTimeSpanString(tab.closedAt ?: 0)))
+                        },
                     )
                 }
             }
@@ -199,13 +205,13 @@ fun HomeScreen(tabs: TabManager, onOpen: () -> Unit, onNew: () -> Unit, onSelect
     }
 }
 
-private fun reportReopen(result: TabManager.Reopened, name: String, onMessage: (String) -> Unit) {
+private fun reportReopen(context: Context, result: TabManager.Reopened, name: String, onMessage: (String) -> Unit) {
     when (result) {
         TabManager.Reopened.ORIGINAL -> Unit
         TabManager.Reopened.COPY -> onMessage(
-            "Opened Libreon's copy of $name. Saving will ask where to save it.",
+            context.getString(R.string.ui_home_opened_copy, name),
         )
-        TabManager.Reopened.UNAVAILABLE -> onMessage("Pick $name again with Open to reopen it")
+        TabManager.Reopened.UNAVAILABLE -> onMessage(context.getString(R.string.ui_home_pick_again, name))
     }
 }
 
@@ -228,11 +234,7 @@ private fun LogoFooter(showIntro: Boolean) {
             color = MaterialTheme.colorScheme.primary,
         )
         Text(
-            if (showIntro) {
-                "Word, Excel, PowerPoint, PDF, Apple Pages, Numbers and Keynote, and text files open here. Everything stays on this device."
-            } else {
-                "No ads, no accounts, no internet. Everything stays on this device."
-            },
+            stringResource(if (showIntro) R.string.ui_home_intro else R.string.ui_home_footer_note),
             Modifier.padding(top = 12.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

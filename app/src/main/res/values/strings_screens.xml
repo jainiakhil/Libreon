@@ -1,0 +1,321 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Shared labels and actions -->
+    <string name="ui_cancel">Cancel</string>
+    <string name="ui_close">Close</string>
+    <string name="ui_ok">OK</string>
+    <string name="ui_save">Save</string>
+    <!-- Verb: clear a search box or remove all entries on Home -->
+    <string name="ui_clear">Clear</string>
+    <!-- Verb: discard unsaved changes -->
+    <string name="ui_discard">Discard</string>
+    <!-- Verb: open a file or dialog -->
+    <string name="ui_open">Open</string>
+    <!-- Verb: create a new file -->
+    <string name="ui_create">Create</string>
+    <!-- Verb: apply chosen settings -->
+    <string name="ui_apply">Apply</string>
+    <!-- Verb: jump to the location of a JSON error -->
+    <string name="ui_show">Show</string>
+    <!-- Verb: keep restored unsaved changes -->
+    <string name="ui_keep">Keep</string>
+    <string name="ui_back">Back</string>
+    <string name="ui_settings">Settings</string>
+    <string name="ui_open_source_licenses">Open-source licenses</string>
+    <string name="ui_unsaved_changes">Unsaved changes</string>
+    <string name="ui_find_in_document">Find in document</string>
+    <!-- Verb or button label: run a search -->
+    <string name="ui_find">Find</string>
+    <string name="ui_previous_match">Previous match</string>
+    <string name="ui_next_match">Next match</string>
+    <string name="ui_close_find">Close find</string>
+    <!-- %1$s is the error message -->
+    <string name="ui_save_failed">Save failed: %1$s</string>
+    <!-- %1$s is the document file name -->
+    <string name="ui_cannot_reopen_file">Cannot reopen %1$s: it may have moved or been deleted</string>
+
+    <!-- MainActivity (file saving, sharing, exporting and opening) -->
+    <!-- %1$s is the actual saved file name; %2$s is the requested file name that already existed -->
+    <string name="ui_save_as_renamed">Saved as \"%1$s\": \"%2$s\" is already there. To replace a file, tap it in the list when saving.</string>
+    <string name="ui_pdf_saved">PDF saved</string>
+    <string name="ui_pdf_save_failed">Could not save the PDF</string>
+    <!-- %1$s is the file name -->
+    <string name="ui_create_file_failed">Could not create %1$s</string>
+    <!-- %1$s is the error message -->
+    <string name="ui_share_failed">Could not share: %1$s</string>
+    <!-- %1$s is the error message -->
+    <string name="ui_export_failed">Could not export: %1$s</string>
+    <string name="ui_cannot_open_file">Cannot open file</string>
+    <string name="ui_saved">Saved</string>
+
+    <!-- AppRoot (top bar, overflow menu and dialogs) -->
+    <!-- %1$s is the document file name -->
+    <string name="ui_saved_file">Saved %1$s</string>
+    <!-- Content description for the Home navigation button -->
+    <string name="ui_home">Home</string>
+    <string name="ui_hide_tab_bar">Hide tab bar</string>
+    <string name="ui_show_tab_bar">Show tab bar</string>
+    <!-- %1$s is the document file name; %2$s is the error message -->
+    <string name="ui_open_tab_failed">Could not open %1$s\n%2$s</string>
+    <string name="ui_exit_full_screen">Exit full screen</string>
+    <!-- %1$s is the document file name -->
+    <string name="ui_close_unsaved_title">Save changes to %1$s?</string>
+    <string name="ui_close_unsaved_message">Your changes will be lost if you don\'t save them.</string>
+    <string name="ui_dont_save">Don\'t save</string>
+    <string name="ui_conflict_title">File changed elsewhere</string>
+    <!-- %1$s is the document file name -->
+    <string name="ui_conflict_message">%1$s was modified by another app since you opened it.</string>
+    <string name="ui_overwrite">Overwrite</string>
+    <string name="ui_save_as_copy">Save as copy</string>
+    <!-- %1$s is the document file name -->
+    <string name="ui_discard_title">Discard changes to %1$s?</string>
+    <string name="ui_discard_message">Your edits since the last save will be lost and the document reopens as it was saved.</string>
+    <string name="ui_close_all_title">Close all tabs?</string>
+    <!-- %1$d is the number of tabs with unsaved changes -->
+    <plurals name="ui_close_all_unsaved_message">
+        <item quantity="one">%1$d tab has unsaved changes, which will be lost.</item>
+        <item quantity="other">%1$d tabs have unsaved changes, which will be lost.</item>
+    </plurals>
+    <!-- %1$d is the total number of open documents -->
+    <string name="ui_close_all_message">All %1$d open documents will be closed. You can reopen them from Recently closed.</string>
+    <string name="ui_close_all">Close all</string>
+    <string name="ui_clear_home_title">Clear Home?</string>
+    <string name="ui_clear_home_message">This closes every open tab and removes all recent and recently closed files from Home. Unsaved changes are lost. Your files themselves are not deleted.</string>
+    <!-- Content description for the overflow menu button -->
+    <string name="ui_more">More</string>
+    <string name="ui_menu_open">Open…</string>
+    <string name="ui_menu_new_file">New file…</string>
+    <string name="ui_menu_save_as">Save as…</string>
+    <string name="ui_menu_share">Share</string>
+    <string name="ui_menu_save_pages_as_images">Save pages as images</string>
+    <string name="ui_menu_share_as_pdf">Share as PDF</string>
+    <string name="ui_menu_export_as_pdf">Export as PDF…</string>
+    <string name="ui_menu_full_screen">Full screen</string>
+    <string name="ui_menu_word_count">Word count</string>
+    <string name="ui_menu_light_pages">Light pages</string>
+    <string name="ui_menu_discard_changes">Discard changes</string>
+    <string name="ui_menu_close_tab">Close tab</string>
+    <string name="ui_menu_close_all_tabs">Close all tabs</string>
+    <string name="ui_menu_clear_home">Clear Home</string>
+    <string name="ui_restored_banner_message">Unsaved changes were restored.</string>
+
+    <!-- ExternalLinks -->
+    <string name="ui_no_email_app">No e-mail app is installed</string>
+    <string name="ui_no_app_for_link">No app can open this link</string>
+
+    <!-- HomeScreen -->
+    <string name="ui_home_open_document">"  Open a document"</string>
+    <string name="ui_home_new">"  New"</string>
+    <string name="ui_home_search_placeholder">Search open, recent and closed files</string>
+    <!-- %1$s is the search query text -->
+    <string name="ui_home_no_matches">No files match \"%1$s\"</string>
+    <string name="ui_home_search_on_device">Search on device</string>
+    <string name="ui_home_section_open_tabs">Open tabs</string>
+    <string name="ui_home_section_recent">Recent</string>
+    <!-- %1$s is the formatted file size; %2$s is the relative time since last opened -->
+    <string name="ui_home_recent_size_time">%1$s · %2$s</string>
+    <!-- %1$s is the file size and/or relative time metadata -->
+    <string name="ui_home_recent_copy">%1$s · opens Libreon\'s copy</string>
+    <!-- %1$s is the file size and/or relative time metadata -->
+    <string name="ui_home_recent_repick">%1$s · re-pick to open</string>
+    <string name="ui_home_pinned">Pinned</string>
+    <string name="ui_home_section_recently_closed">Recently closed</string>
+    <!-- %1$s is the relative time since the tab was closed -->
+    <string name="ui_home_closed_time">Closed %1$s</string>
+    <!-- %1$s is the document file name -->
+    <string name="ui_home_opened_copy">Opened Libreon\'s copy of %1$s. Saving will ask where to save it.</string>
+    <!-- %1$s is the document file name -->
+    <string name="ui_home_pick_again">Pick %1$s again with Open to reopen it</string>
+    <string name="ui_home_intro">Word, Excel, PowerPoint, PDF, Apple Pages, Numbers and Keynote, and text files open here. Everything stays on this device.</string>
+    <string name="ui_home_footer_note">No ads, no accounts, no internet. Everything stays on this device.</string>
+
+    <!-- LicensesDialog -->
+    <string name="ui_licenses_intro">Libreon is free software, licensed under the GNU General Public License v3.0 or later. It has no network access, no accounts and no analytics.</string>
+
+    <!-- NewFileSheet and NewFileType -->
+    <string name="ui_new_file_title">New file</string>
+    <string name="ui_new_empty_file_item">Empty file…</string>
+    <string name="ui_new_empty_file_subtitle">Name it with any extension, such as notes.txt or data.json</string>
+    <string name="ui_new_empty_file_title">Empty file</string>
+    <!-- Default editable file name in the Empty file dialog; keep the .txt extension -->
+    <string name="ui_new_empty_default_name">Untitled.txt</string>
+    <string name="ui_new_file_name_label">File name</string>
+    <string name="ui_new_file_name_error">Add an extension, such as .txt</string>
+    <string name="ui_new_file_name_plain_text_hint">Libreon will open it as plain text.</string>
+    <string name="ui_new_file_name_extension_hint">The extension decides how Libreon opens it.</string>
+    <string name="ui_file_category_documents">Documents</string>
+    <string name="ui_file_category_spreadsheets">Spreadsheets</string>
+    <string name="ui_file_category_presentations">Presentations</string>
+    <string name="ui_file_category_text">Text</string>
+    <string name="ui_file_type_docx">Word document</string>
+    <string name="ui_file_type_odt">OpenDocument text</string>
+    <string name="ui_file_type_rtf">Rich text</string>
+    <string name="ui_file_type_xlsx">Excel workbook</string>
+    <string name="ui_file_type_ods">OpenDocument spreadsheet</string>
+    <string name="ui_file_type_pptx">PowerPoint presentation</string>
+    <string name="ui_file_type_odp">OpenDocument presentation</string>
+    <string name="ui_file_type_txt">Plain text</string>
+    <string name="ui_file_type_md">Markdown</string>
+    <string name="ui_file_type_csv">CSV table</string>
+    <string name="ui_untitled_document">Untitled document</string>
+    <string name="ui_untitled_spreadsheet">Untitled spreadsheet</string>
+    <string name="ui_untitled_presentation">Untitled presentation</string>
+    <string name="ui_untitled_generic">Untitled</string>
+
+    <!-- SettingsScreen and Settings.ThemeMode -->
+    <string name="ui_theme_system">Follow system</string>
+    <string name="ui_theme_light">Light</string>
+    <string name="ui_theme_dark">Dark</string>
+    <string name="ui_settings_appearance">Appearance</string>
+    <string name="ui_theme_system_description">Light or dark, as set on this device</string>
+    <string name="ui_settings_theme_office_note">Office documents follow the app theme. To read one document with light pages while the app is dark, use Light pages in its menu.</string>
+    <string name="ui_settings_tabs">Tabs</string>
+    <string name="ui_settings_tab_bar">Tab bar on wide screens</string>
+    <string name="ui_settings_tab_bar_description">Shown in landscape and on tablets. The arrow button in the top bar also hides it.</string>
+    <string name="ui_settings_fonts">Fonts</string>
+    <string name="ui_settings_tips">Tips</string>
+    <string name="ui_settings_tips_reset_toast">Tips will show again</string>
+    <string name="ui_settings_show_tips_again">Show all tips again</string>
+    <string name="ui_settings_show_tips_again_description">The tips shown the first few times you use Libreon, such as how to select text while editing</string>
+    <string name="ui_settings_about">About</string>
+    <!-- %1$s is the app name; %2$s is the app version -->
+    <string name="ui_settings_version">%1$s %2$s</string>
+    <!-- %1$s is the app tagline -->
+    <string name="ui_settings_about_description">%1$s. Fully offline: no internet permission, no accounts, no analytics.</string>
+    <string name="ui_settings_report_problem">Report a problem or suggest a feature</string>
+    <string name="ui_settings_report_problem_description">Opens Libreon on GitHub in your browser</string>
+    <!-- %1$s is the URL that could not be opened -->
+    <string name="ui_no_browser_for_url">No browser found to open %1$s</string>
+    <string name="ui_settings_coffee_title">Enjoying Libreon?</string>
+    <string name="ui_settings_coffee_description">It\'s free, with no ads or subscriptions. If it helps you, you can buy me a coffee.</string>
+    <string name="ui_opens_in_browser">Opens in your browser</string>
+
+    <!-- FontSettings -->
+    <string name="ui_font_add_error">A file could not be added.</string>
+    <string name="ui_font_read_error">A file could not be read.</string>
+    <!-- %1$s is the name of the added font -->
+    <string name="ui_font_added_one">Added %1$s. Documents opened from now on can use it.</string>
+    <!-- %1$d is the number of fonts added (always 2 or more) -->
+    <string name="ui_fonts_added">Added %1$d fonts. Documents opened from now on can use them.</string>
+    <string name="ui_fonts_adding_title">Adding fonts</string>
+    <string name="ui_fonts_adding">Adding fonts…</string>
+    <string name="ui_fonts_add">Add fonts</string>
+    <string name="ui_fonts_add_description">Font files (.ttf, .otf or .ttc) for Word, Excel and PowerPoint documents, for example for your language or a font a document uses</string>
+    <!-- %1$s is the font name -->
+    <string name="ui_font_removed">Removed %1$s</string>
+    <!-- %1$s is the font name -->
+    <string name="ui_font_remove">Remove %1$s</string>
+
+    <!-- TabSwitcherSheet -->
+    <!-- %1$d is the number of open documents -->
+    <string name="ui_switcher_title">Open documents (%1$d)</string>
+    <string name="ui_switcher_search_placeholder">Search open documents</string>
+    <string name="ui_move_up">Move up</string>
+    <string name="ui_move_down">Move down</string>
+    <!-- %1$s is the document file name -->
+    <string name="ui_switcher_close_tab">Close %1$s</string>
+
+    <!-- OfficeView -->
+    <string name="ui_office_read_only_banner">Opened read-only: this format can be viewed but not saved.</string>
+    <string name="ui_office_edit_tip">Tip: tap the pencil button to edit. Long-press or double-tap a word to select it, then drag the handles. Long-press any toolbar button to see what it does.</string>
+    <string name="ui_got_it">Got it</string>
+    <string name="ui_office_reading_mode_hint">You\'re in reading mode. To type, tap the pencil button at the bottom right of the page.</string>
+    <string name="ui_office_selection_tip">Tip: long-press the selected text for more options, like copy, cut and paste.</string>
+    <string name="ui_reload">Reload</string>
+    <!-- %1$d is the current page number; %2$d is the total page count -->
+    <string name="ui_office_page_of">Page %1$d of %2$d</string>
+    <string name="ui_office_no_matches">No matches</string>
+    <!-- %1$d is the number of search matches found -->
+    <plurals name="ui_office_match_count">
+        <item quantity="one">%1$d match</item>
+        <item quantity="other">%1$d matches</item>
+    </plurals>
+
+    <!-- TextEditorView -->
+    <string name="ui_text_undo">Undo</string>
+    <string name="ui_text_redo">Redo</string>
+    <string name="ui_text_find_and_replace">Find and replace</string>
+    <!-- Segmented button label to switch to editing Markdown -->
+    <string name="ui_text_pane_edit">Edit</string>
+    <!-- Segmented button label to switch to Markdown preview -->
+    <string name="ui_text_pane_preview">Preview</string>
+    <!-- Segmented button label for side-by-side editor and preview -->
+    <string name="ui_text_pane_split">Split</string>
+    <!-- Segmented button label to view CSV as plain text -->
+    <string name="ui_text_pane_text">Text</string>
+    <!-- Segmented button label to view CSV as a table -->
+    <string name="ui_text_pane_table">Table</string>
+    <!-- Button label to pretty-print JSON -->
+    <string name="ui_text_format_json">Format</string>
+    <string name="ui_text_read_only_badge">Read-only (large file)</string>
+    <string name="ui_text_read_only_badge_head">Read-only (large file) · first 4 MB</string>
+    <string name="ui_text_read_only_badge_tail">Read-only (large file) · last 4 MB</string>
+    <string name="ui_text_options">Text options</string>
+    <string name="ui_text_go_to_line_menu">Go to line…</string>
+    <string name="ui_text_word_wrap">Word wrap</string>
+    <!-- Accessibility state description for a checked menu toggle -->
+    <string name="ui_state_on">On</string>
+    <!-- Accessibility state description for an unchecked menu toggle -->
+    <string name="ui_state_off">Off</string>
+    <string name="ui_text_monospace_font">Monospace font</string>
+    <string name="ui_text_encoding_menu">Encoding and line endings…</string>
+    <string name="ui_text_choose_window_menu">Choose beginning or end…</string>
+    <!-- %1$s is selected word count; %2$s is total word count; %3$s is selected character count (all formatted numbers) -->
+    <string name="ui_text_status_selected">Selected: %1$s of %2$s words, %3$s chars</string>
+    <!-- %1$s is line number; %2$s is column number; %3$s is word count; %4$s is character count (all formatted numbers) -->
+    <string name="ui_text_status_cursor">Ln %1$s, Col %2$s · %3$s words · %4$s chars</string>
+    <!-- %1$s is the formatted line count; %2$s is the formatted file size -->
+    <string name="ui_text_status_read_only_lines">%1$s lines · %2$s</string>
+    <string name="ui_text_lossy_warning">Undecodable bytes replaced</string>
+    <string name="ui_text_change_encoding_action">Change encoding and line endings</string>
+
+    <!-- CsvTableView -->
+    <string name="ui_csv_no_rows">No rows</string>
+
+    <!-- FindReplaceBar -->
+    <string name="ui_find_no_results">No results</string>
+    <!-- %1$d is the current match index (1-based, or 0); %2$s is the total match count (optionally followed by + if capped) -->
+    <string name="ui_find_count_position">%1$d of %2$s</string>
+    <string name="ui_find_hide_replace">Hide replace</string>
+    <string name="ui_find_show_replace">Show replace</string>
+    <string name="ui_find_match_case">Match case</string>
+    <string name="ui_find_replace">Replace</string>
+    <string name="ui_find_replace_all">Replace all</string>
+    <string name="ui_find_replace_with">Replace with</string>
+
+    <!-- ReadOnlyLinesView -->
+    <!-- %1$s is the error message -->
+    <string name="ui_text_index_error">Could not read the file: %1$s</string>
+    <string name="ui_text_indexing">Indexing lines…</string>
+    <!-- %1$s is the formatted file size -->
+    <string name="ui_text_huge_file_title">This file is %1$s.</string>
+    <string name="ui_text_huge_file_message">Files over 50 MB are too large to open whole. You can view the beginning or the end, read-only.</string>
+    <string name="ui_text_huge_view_head">View first 4 MB</string>
+    <string name="ui_text_huge_view_tail">View last 4 MB</string>
+
+    <!-- TextDialogs -->
+    <string name="ui_text_go_to_line_title">Go to line</string>
+    <!-- %1$d is the total number of lines in the file -->
+    <string name="ui_text_go_to_line_label">Line (1–%1$d)</string>
+    <!-- Verb: jump to the entered line number -->
+    <string name="ui_text_go">Go</string>
+    <string name="ui_text_encoding_title">Encoding and line endings</string>
+    <string name="ui_text_encoding_editable_note">Saving keeps the file\'s original format. Change it here only to convert the file.</string>
+    <string name="ui_text_encoding_readonly_note">This large file is read-only.</string>
+    <string name="ui_text_encoding_heading">Encoding</string>
+    <!-- %1$s is the character encoding name, such as UTF-8 -->
+    <string name="ui_text_encoding_with_bom">%1$s with BOM</string>
+    <string name="ui_text_line_endings_heading">Line endings</string>
+    <string name="ui_text_line_ending_lf">LF (Unix, macOS)</string>
+    <string name="ui_text_line_ending_crlf">CRLF (Windows)</string>
+    <string name="ui_text_line_ending_cr">CR (classic Mac)</string>
+    <string name="ui_text_line_ending_mixed">Mixed (kept per line)</string>
+    <string name="ui_text_link_title">Link</string>
+    <string name="ui_text_link_message">Libreon does not open links.</string>
+    <string name="ui_text_copy_link">Copy link</string>
+    <string name="ui_text_json_invalid_title">Invalid JSON</string>
+    <!-- %1$d is the line number; %2$d is the column number -->
+    <string name="ui_text_json_invalid_position">Line %1$d, column %2$d</string>
+
+</resources>

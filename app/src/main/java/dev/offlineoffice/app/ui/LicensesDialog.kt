@@ -11,7 +11,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.offlineoffice.app.R
 
 /** Keep in sync with docs/licenses.md. */
 private val notices = listOf(
@@ -31,12 +33,11 @@ private val notices = listOf(
 fun LicensesDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Open-source licenses") },
+        title = { Text(stringResource(R.string.ui_open_source_licenses)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Libreon is free software, licensed under the GNU General Public License v3.0 or later. " +
-                        "It has no network access, no accounts and no analytics.",
+                    stringResource(R.string.ui_licenses_intro),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 notices.forEach { (name, license) ->
@@ -45,6 +46,6 @@ fun LicensesDialog(onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_close)) } },
     )
 }

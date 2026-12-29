@@ -31,9 +31,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.data.TabEntity
 
 /** Phone-sized document switcher: every open tab with type, unsaved marker and close. */
@@ -60,10 +62,10 @@ fun TabSwitcherSheet(
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Open documents (${tabs.size})", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.ui_switcher_title, tabs.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             TextButton(onClick = onOpen) {
                 Icon(Icons.Outlined.Add, null)
-                Text("Open")
+                Text(stringResource(R.string.ui_open))
             }
         }
         if (showFilter) {
@@ -71,10 +73,10 @@ fun TabSwitcherSheet(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                placeholder = { Text("Search open documents") },
+                placeholder = { Text(stringResource(R.string.ui_switcher_search_placeholder)) },
                 leadingIcon = { Icon(Icons.Outlined.Search, null) },
                 trailingIcon = if (query.isNotEmpty()) {
-                    { IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Clear, "Clear") } }
+                    { IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Clear, stringResource(R.string.ui_clear)) } }
                 } else null,
                 singleLine = true,
             )
@@ -92,14 +94,14 @@ fun TabSwitcherSheet(
                     headlineContent = {
                         Text(tab.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
-                    supportingContent = if (tab.dirty) ({ Text("Unsaved changes") }) else null,
+                    supportingContent = if (tab.dirty) ({ Text(stringResource(R.string.ui_unsaved_changes)) }) else null,
                     trailingContent = {
                         Row {
                             if (!isFiltering) {
-                                if (index > 0) IconButton(onClick = { onMove(tab.id, index - 1) }) { Icon(Icons.Outlined.KeyboardArrowUp, "Move up") }
-                                if (index < tabs.lastIndex) IconButton(onClick = { onMove(tab.id, index + 1) }) { Icon(Icons.Outlined.KeyboardArrowDown, "Move down") }
+                                if (index > 0) IconButton(onClick = { onMove(tab.id, index - 1) }) { Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.ui_move_up)) }
+                                if (index < tabs.lastIndex) IconButton(onClick = { onMove(tab.id, index + 1) }) { Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.ui_move_down)) }
                             }
-                            IconButton(onClick = { onClose(tab) }) { Icon(Icons.Outlined.Close, "Close ${tab.displayName}") }
+                            IconButton(onClick = { onClose(tab) }) { Icon(Icons.Outlined.Close, stringResource(R.string.ui_switcher_close_tab, tab.displayName)) }
                         }
                     },
                 )
