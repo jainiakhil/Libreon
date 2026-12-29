@@ -15,7 +15,7 @@ android {
         applicationId = "dev.libreon.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 15
+        versionCode = 16
         versionName = "1.1.2"
     }
     // The release key lives outside version control (signing/, git-ignored). Without it,
