@@ -57,6 +57,8 @@ sealed interface SaveResult {
     data object NeedsSaveAs : SaveResult
     /** The file changed on disk since it was opened. */
     data object Conflict : SaveResult
+    /** The file picked to replace the original holds something else than what was opened: ask first. */
+    data class OtherFile(val uri: Uri, val displayName: String) : SaveResult
     data class Failed(val message: String) : SaveResult
 }
 
@@ -352,8 +354,33 @@ class TabManager(
     }
 
     /** Saves to a new location chosen with ACTION_CREATE_DOCUMENT; the tab then points there. */
-    suspend fun saveAs(id: String, target: Uri): SaveResult = mutex.withLock {
+    suspend fun saveAs(id: String, target: Uri): SaveResult = mutex.withLock { saveTo(id, target) }
+
+    /**
+     * Saves over the original of a file that came from another app without write access (issue
+     * #42), which the user picked again as [target]; the tab then points there. Unless [confirmed],
+     * nothing is written when [target] does not hold what was opened, as it may be another file.
+     */
+    suspend fun replaceOriginal(id: String, target: Uri, confirmed: Boolean = false): SaveResult = mutex.withLock {
         val tab = _tabs.value.firstOrNull { it.id == id } ?: return@withLock SaveResult.Failed(context.getString(R.string.doc_error_no_such_tab))
+        if (!confirmed) {
+            val same = withContext(Dispatchers.IO) { files.hasContentsOf(target, tab.workingCopyPath?.let(::File)) }
+            if (!same) return@withLock SaveResult.OtherFile(target, files.meta(target).displayName)
+        }
+        val result = saveTo(id, target)
+        if (result == SaveResult.Saved && tab.uri != target.toString()) {
+            // Recent then opens the file itself, which can be saved, instead of Libreon's copy of it.
+            db.recents().all().first().firstOrNull { it.uri == tab.uri }?.let { old ->
+                val saved = currentTab(id)
+                db.recents().upsert(old.copy(uri = saved.uri, displayName = saved.displayName, size = saved.sourceSize, reopenable = true))
+                db.recents().delete(old.uri)
+            }
+        }
+        result
+    }
+
+    private suspend fun saveTo(id: String, target: Uri): SaveResult {
+        val tab = _tabs.value.firstOrNull { it.id == id } ?: return SaveResult.Failed(context.getString(R.string.doc_error_no_such_tab))
         files.tryPersist(target, writable = true)
         val result = writeBack(tab, target, checkExternal = false)
         if (result == SaveResult.Saved) {
@@ -364,7 +391,7 @@ class TabManager(
                 ),
             )
         }
-        result
+        return result
     }
 
     /**

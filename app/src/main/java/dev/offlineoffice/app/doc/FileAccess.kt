@@ -113,7 +113,7 @@ class FileAccess(private val context: Context) {
         }
 
     /** Whether the document at [uri] holds exactly the bytes of [file]; false if either cannot be read. */
-    private fun hasContentsOf(uri: Uri, file: File?): Boolean {
+    fun hasContentsOf(uri: Uri, file: File?): Boolean {
         if (file == null || !file.exists()) return false
         return runCatching {
             resolver.openInputStream(uri)?.buffered()?.use { theirs ->

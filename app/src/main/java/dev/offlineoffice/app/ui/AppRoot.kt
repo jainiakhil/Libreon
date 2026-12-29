@@ -4,6 +4,8 @@ package dev.offlineoffice.app.ui
 import android.app.Activity
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -82,6 +84,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.AbsoluteAlignment
@@ -158,6 +161,8 @@ fun AppRoot(
     var confirmDiscard by remember { mutableStateOf<TabEntity?>(null) }
     var confirmClose by remember { mutableStateOf<TabEntity?>(null) }
     var conflictTab by remember { mutableStateOf<TabEntity?>(null) }
+    var noAccessTab by remember { mutableStateOf<TabEntity?>(null) }
+    var otherFile by remember { mutableStateOf<Pair<TabEntity, SaveResult.OtherFile>?>(null) }
     var saveAsNewTab by remember { mutableStateOf<TabEntity?>(null) }
     var wordCount by remember { mutableStateOf<WordCountRequest?>(null) }
 
@@ -192,9 +197,18 @@ fun AppRoot(
 
     fun handleSave(tab: TabEntity, result: SaveResult) = when (result) {
         SaveResult.Saved -> onMessage(context.getString(R.string.ui_saved_file, tab.displayName))
-        SaveResult.NeedsSaveAs -> onSaveAs(tab.id, tab.displayName)
+        SaveResult.NeedsSaveAs -> noAccessTab = tab
         SaveResult.Conflict -> conflictTab = tab
+        is SaveResult.OtherFile -> otherFile = tab to result
         is SaveResult.Failed -> onMessage(context.getString(R.string.ui_save_failed, result.message))
+    }
+
+    // Picking the original again gives Libreon the write access another app did not (issue #42).
+    var replacing by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickOriginal = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val tab = tabs.tabs.value.firstOrNull { it.id == replacing }
+        replacing = null
+        if (uri != null && tab != null) scope.launch { handleSave(tab, tabs.replaceOriginal(tab.id, uri)) }
     }
 
     fun saveAdvice(tab: TabEntity) = ((sessions[tab.id] as? SessionState.Ready)?.session as? SaveAdvice)
@@ -424,6 +438,35 @@ fun AppRoot(
             dismissButton = {
                 TextButton(onClick = { conflictTab = null; onSaveAs(tab.id, tab.displayName) }) { Text(stringResource(R.string.ui_save_as_copy)) }
             },
+        )
+    }
+    noAccessTab?.let { tab ->
+        AlertDialog(
+            onDismissRequest = { noAccessTab = null },
+            title = { Text(stringResource(R.string.ui_no_access_title)) },
+            text = { Text(stringResource(R.string.ui_no_access_message, tab.displayName)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    noAccessTab = null
+                    replacing = tab.id
+                    pickOriginal.launch(DocumentKind.pickerMimeTypes)
+                }) { Text(stringResource(R.string.ui_replace_original)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { noAccessTab = null; onSaveAs(tab.id, tab.displayName) }) { Text(stringResource(R.string.ui_save_as_copy)) }
+            },
+        )
+    }
+    otherFile?.let { (tab, other) ->
+        ConfirmDialog(
+            title = stringResource(R.string.ui_other_file_title, other.displayName),
+            text = stringResource(R.string.ui_other_file_message, tab.displayName),
+            confirm = stringResource(R.string.ui_replace),
+            onConfirm = {
+                otherFile = null
+                scope.launch { handleSave(tab, tabs.replaceOriginal(tab.id, other.uri, confirmed = true)) }
+            },
+            onDismiss = { otherFile = null },
         )
     }
     saveAsNewTab?.let { tab ->

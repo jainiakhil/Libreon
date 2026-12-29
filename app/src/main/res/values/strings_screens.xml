@@ -68,6 +68,15 @@
     <string name="ui_conflict_message">%1$s was modified by another app since you opened it.</string>
     <string name="ui_overwrite">Overwrite</string>
     <string name="ui_save_as_copy">Save as copy</string>
+    <string name="ui_no_access_title">Libreon can\'t change this file</string>
+    <!-- %1$s is the document file name. "Replace original" is the button ui_replace_original -->
+    <string name="ui_no_access_message">%1$s came from another app that only lets Libreon read it, or that access has ended.\n\nTo save over it, tap Replace original and pick the file again.</string>
+    <string name="ui_replace_original">Replace original</string>
+    <!-- %1$s is the name of the file that was picked -->
+    <string name="ui_other_file_title">Replace %1$s?</string>
+    <!-- %1$s is the document file name -->
+    <string name="ui_other_file_message">The file you picked isn\'t the same as the one you opened, or it has changed since. Everything in it will be replaced with %1$s.</string>
+    <string name="ui_replace">Replace</string>
     <!-- %1$s is the document file name -->
     <string name="ui_discard_title">Discard changes to %1$s?</string>
     <string name="ui_discard_message">Your edits since the last save will be lost and the document reopens as it was saved.</string>
