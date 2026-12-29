@@ -9,11 +9,11 @@ import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 
 /** Line terminator style of a text file. [MIXED] files keep each line's original terminator. */
-enum class LineEnding(val sequence: String, val label: String) {
-    LF("\n", "LF"),
-    CRLF("\r\n", "CRLF"),
-    CR("\r", "CR"),
-    MIXED("\n", "Mixed");
+enum class LineEnding(val sequence: String) {
+    LF("\n"),
+    CRLF("\r\n"),
+    CR("\r"),
+    MIXED("\n");
 
     companion object {
         fun fromSequence(s: String): LineEnding = when (s) {
@@ -26,11 +26,12 @@ enum class LineEnding(val sequence: String, val label: String) {
 
 /** How a text file is stored on disk. Saving writes exactly this back, so nothing is converted silently. */
 data class TextFormat(val charset: String, val bom: Boolean, val lineEnding: LineEnding) {
-    val label: String get() = buildString {
+    /** For the status line; [mixed] names a file that mixes line endings. */
+    fun label(mixed: String): String = buildString {
         append(charset)
         if (bom) append(" BOM")
         append(" · ")
-        append(lineEnding.label)
+        append(if (lineEnding == LineEnding.MIXED) mixed else lineEnding.name)
     }
 
     companion object {

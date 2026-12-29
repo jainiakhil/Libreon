@@ -251,6 +251,8 @@
     <string name="ui_text_read_only_badge">Read-only (large file)</string>
     <string name="ui_text_read_only_badge_head">Read-only (large file) · first 4 MB</string>
     <string name="ui_text_read_only_badge_tail">Read-only (large file) · last 4 MB</string>
+    <!-- A text file whose lines end in different ways, shown after its encoding: "UTF-8 · Mixed" -->
+    <string name="ui_text_mixed_line_endings">Mixed</string>
     <string name="ui_text_options">Text options</string>
     <string name="ui_text_go_to_line_menu">Go to line…</string>
     <string name="ui_text_word_wrap">Word wrap</string>

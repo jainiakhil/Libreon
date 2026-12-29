@@ -500,7 +500,7 @@ private fun StatusLine(session: TextSession, stats: EditorStats, readOnlyLines: 
                 Text(stringResource(R.string.ui_text_lossy_warning), Modifier.padding(end = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
             Text(
-                session.format.label,
+                session.format.label(stringResource(R.string.ui_text_mixed_line_endings)),
                 Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_text_change_encoding_action), onClick = onEncoding).padding(vertical = 2.dp),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,

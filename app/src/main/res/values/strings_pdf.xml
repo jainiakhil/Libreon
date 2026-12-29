@@ -247,7 +247,7 @@
     <!-- %1$d: number of pages to save as images -->
     <plurals name="pdf_page_images_title_multiple">
         <item quantity="one">Save %1$d page as an image</item>
-        <item quantity="other">Save %1$d pages as an image</item>
+        <item quantity="other">Save %1$d pages as images</item>
     </plurals>
     <!-- %1$d: current 1-based page being saved, %2$d: total pages to save -->
     <string name="pdf_page_images_progress">Page %1$d of %2$d…</string>
