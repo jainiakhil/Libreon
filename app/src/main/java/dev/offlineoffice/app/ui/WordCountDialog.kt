@@ -16,7 +16,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.session.Count
 import dev.offlineoffice.app.session.DocumentTools
 import dev.offlineoffice.app.session.WordCount
@@ -32,29 +34,29 @@ fun WordCountDialog(request: WordCountRequest, onDismiss: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Word count") },
+        title = { Text(stringResource(R.string.doc_word_count_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(request.displayName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val r = result
                 when {
                     r == null -> CircularProgressIndicator(Modifier.padding(8.dp))
-                    r.isFailure -> Text("Could not count: ${r.exceptionOrNull()?.message}")
+                    r.isFailure -> Text(stringResource(R.string.doc_word_count_error, r.exceptionOrNull()?.message.toString()))
                     else -> {
                         val count = r.getOrThrow()
-                        CountRows("Document", count.document)
-                        CountRows("Selection", count.selection, empty = "Nothing selected")
-                        count.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        CountRows(stringResource(R.string.doc_word_count_document), count.document)
+                        CountRows(stringResource(R.string.doc_word_count_selection), count.selection, empty = stringResource(R.string.doc_word_count_nothing_selected))
+                        count.note?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.doc_word_count_close)) } },
     )
 }
 
 @Composable
-private fun CountRows(label: String, count: Count?, empty: String = "Not available") {
+private fun CountRows(label: String, count: Count?, empty: String = stringResource(R.string.doc_word_count_not_available)) {
     val nf = remember { NumberFormat.getIntegerInstance() }
     Column {
         Text(label, style = MaterialTheme.typography.titleSmall)
@@ -62,11 +64,11 @@ private fun CountRows(label: String, count: Count?, empty: String = "Not availab
             Text(empty, style = MaterialTheme.typography.bodyMedium)
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Words")
+                Text(stringResource(R.string.doc_word_count_words))
                 Text(nf.format(count.words))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Characters")
+                Text(stringResource(R.string.doc_word_count_characters))
                 Text(nf.format(count.chars))
             }
         }

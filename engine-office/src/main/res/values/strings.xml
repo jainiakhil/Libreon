@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Office engine and document errors -->
+    <string name="office_error_engine_start">The Office engine could not be started</string>
+    <string name="office_error_selection_unreadable">The selection could not be read</string>
+    <string name="office_error_open_failed">The document could not be opened</string>
+    <string name="office_error_engine_stopped_unexpectedly">The Office engine stopped unexpectedly.</string>
+    <string name="office_error_engine_stopped">The Office engine stopped</string>
+    <string name="office_error_engine_stuck">The Office engine stopped responding. Restart the app to open Office documents again.</string>
+    <!-- %1$d: installed WebView major version; %2$d: minimum required WebView major version -->
+    <string name="office_error_webview_old">Office documents need a newer Android System WebView (this phone has version %1$d, and %2$d or newer is needed). Update \"Android System WebView\" in the Play Store or your app store, then tap Reload.</string>
+    <string name="office_error_save_failed">The document could not be saved</string>
+    <string name="office_error_pdf_export_failed">The PDF could not be written</string>
+    <!-- %1$s: engine error code -->
+    <string name="office_error_engine_load_failed">The engine could not open this document (%1$s)</string>
+    <string name="office_error_view_closed">The document view was closed.</string>
+    <!-- %1$s: error detail -->
+    <string name="office_error_show_failed">The document could not be shown (%1$s)</string>
+    <!-- Default author name for comments and tracked changes in Office documents -->
+    <string name="office_default_author">Me</string>
+
+    <!-- Custom fonts -->
+    <!-- %1$s: font file name -->
+    <string name="office_font_error_unreadable">%1$s could not be read.</string>
+    <!-- %1$s: font file name -->
+    <string name="office_font_error_too_large">%1$s is too large to be a font.</string>
+    <!-- %1$s: font file name -->
+    <string name="office_font_error_web_font">%1$s is a web font (.woff), which documents can\'t use. Add the .ttf or .otf version.</string>
+    <!-- %1$s: font file name -->
+    <string name="office_font_error_not_a_font">%1$s isn\'t a font file. Libreon can add .ttf, .otf and .ttc fonts.</string>
+    <!-- %1$s: font file name -->
+    <string name="office_font_error_damaged">%1$s looks damaged: its font name could not be read.</string>
+    <!-- %1$s: font file name -->
+    <string name="office_font_error_save_failed">%1$s could not be saved.</string>
+</resources>

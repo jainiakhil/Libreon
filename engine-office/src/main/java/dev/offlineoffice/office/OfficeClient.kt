@@ -120,7 +120,7 @@ class OfficeClient(context: Context) {
     /** Starts the engine process and begins loading [file], which the engine edits in place. */
     suspend fun open(file: File, darkTheme: Boolean, readOnly: Boolean = false) = withContext(Dispatchers.Main) {
         bound = app.bindService(Intent(app, OfficeService::class.java), connection, Context.BIND_AUTO_CREATE)
-        if (!bound) throw IOException("The Office engine could not be started")
+        if (!bound) throw IOException(app.getString(R.string.office_error_engine_start))
         withTimeout(START_TIMEOUT_MS) { connected.await() }
         send(P.OPEN, data = Bundle().apply {
             putString(P.KEY_PATH, file.absolutePath)
@@ -237,7 +237,7 @@ class OfficeClient(context: Context) {
         selections[id] = result
         try {
             send(P.GET_SELECTION, id)
-            withTimeout(SELECTION_TIMEOUT_MS) { result.await() } ?: throw IOException("The selection could not be read")
+            withTimeout(SELECTION_TIMEOUT_MS) { result.await() } ?: throw IOException(app.getString(R.string.office_error_selection_unreadable))
         } finally {
             selections.remove(id)
         }
@@ -286,7 +286,7 @@ class OfficeClient(context: Context) {
             P.IME_RESET -> relay?.reset()
             P.STATE -> _state.value = when (msg.arg1) {
                 P.STATE_READY -> State.Ready
-                P.STATE_FAILED -> State.Failed(msg.data.getString(P.KEY_MESSAGE) ?: "The document could not be opened")
+                P.STATE_FAILED -> State.Failed(msg.data.getString(P.KEY_MESSAGE) ?: app.getString(R.string.office_error_open_failed))
                 else -> State.Loading
             }
             P.MODIFIED -> _modified.value = msg.arg1 == 1
@@ -305,10 +305,11 @@ class OfficeClient(context: Context) {
     private fun onDeath() {
         died.complete(Unit)
         if (closing) return
-        _state.value = State.Failed("The Office engine stopped unexpectedly.")
-        saves.values.forEach { it.complete("The Office engine stopped") }
+        _state.value = State.Failed(app.getString(R.string.office_error_engine_stopped_unexpectedly))
+        val stopped = app.getString(R.string.office_error_engine_stopped)
+        saves.values.forEach { it.complete(stopped) }
         selections.values.forEach { it.complete(null) }
-        opened.completeExceptionally(IOException("The Office engine stopped"))
+        opened.completeExceptionally(IOException(stopped))
         if (bound) runCatching { app.unbindService(connection) }
         bound = false
     }

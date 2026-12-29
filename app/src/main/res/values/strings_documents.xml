@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- File access and tabs -->
+    <string name="doc_untitled">Untitled</string>
+    <!-- %1$s: file display name -->
+    <string name="doc_unsupported_file">Unsupported file: %1$s</string>
+    <string name="doc_error_no_such_tab">No such tab</string>
+    <string name="doc_error_not_open">The document is not open</string>
+    <string name="doc_error_cannot_export_pdf">This document cannot be exported as PDF</string>
+    <string name="doc_error_not_loaded">Document is not loaded</string>
+    <!-- %1$s: document URI -->
+    <string name="doc_error_open_for_writing">Provider refused to open %1$s for writing</string>
+    <!-- %1$d: bytes written; %2$d: total bytes expected -->
+    <string name="doc_error_short_write">Short write: %1$d of %2$d bytes</string>
+    <!-- %1$d: bytes read back; %2$d: total bytes expected -->
+    <string name="doc_error_verification_failed">Verification failed: read back %1$d of %2$d bytes</string>
+    <!-- %1$s: character that cannot be encoded; %2$s: charset name such as ISO-8859-1 -->
+    <string name="doc_unmappable_text">\"%1$s\" cannot be saved in %2$s. Change the encoding to UTF-8 first.</string>
+    <!-- Appended after an error prefix such as "Save failed: ". %1$d: 1-based page number -->
+    <string name="doc_pdf_commit_mark_failed">could not add what was placed on page %1$d</string>
+
+    <!-- Word count dialog -->
+    <string name="doc_word_count_title">Word count</string>
+    <!-- %1$s: error detail -->
+    <string name="doc_word_count_error">Could not count: %1$s</string>
+    <!-- Section heading in the word count dialog for whole-document totals -->
+    <string name="doc_word_count_document">Document</string>
+    <!-- Section heading in the word count dialog for the currently selected text -->
+    <string name="doc_word_count_selection">Selection</string>
+    <string name="doc_word_count_nothing_selected">Nothing selected</string>
+    <string name="doc_word_count_not_available">Not available</string>
+    <string name="doc_word_count_words">Words</string>
+    <string name="doc_word_count_characters">Characters</string>
+    <!-- Button that dismisses the word count dialog -->
+    <string name="doc_word_count_close">Close</string>
+    <string name="doc_word_count_still_opening">The document is still opening.</string>
+    <string name="doc_word_count_selection_unreadable">The selection could not be read.</string>
+    <string name="doc_word_count_still_laying_out">Document totals appear once the document has finished laying out.</string>
+    <string name="doc_word_count_text_only">Totals are counted for text documents. Select cells or text to count them.</string>
+    <string name="doc_word_count_pdf_locked">Unlock the document to count its words.</string>
+    <string name="doc_word_count_pdf_no_text">No text was found: this PDF may be scanned images.</string>
+    <string name="doc_word_count_too_large">This file is too large to count; only part of it is loaded.</string>
+</resources>

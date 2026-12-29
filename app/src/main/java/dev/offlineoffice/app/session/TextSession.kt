@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.text.TextRange
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.doc.DocumentKind
 import dev.offlineoffice.app.text.CharsetGuesser
 import dev.offlineoffice.app.text.LineEnding
@@ -48,7 +49,7 @@ class TextSession(override val tabId: String, override val kind: DocumentKind) :
     override val findRequests = findRequestFlow()
 
     override suspend fun wordCount(): WordCount {
-        if (mode != Mode.Editable) return WordCount(null, null, "This file is too large to count; only part of it is loaded.")
+        if (mode != Mode.Editable) return WordCount(null, null, R.string.doc_word_count_too_large)
         val text = state.text.toString()
         val sel = state.selection
         return withContext(Dispatchers.Default) {

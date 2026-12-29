@@ -2,6 +2,7 @@
 package dev.offlineoffice.app.session
 
 import android.content.Context
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.doc.DocumentKind
 import dev.offlineoffice.app.text.WordCounter
 import dev.offlineoffice.office.OfficeClient
@@ -66,14 +67,14 @@ class OfficeSession(
     override fun captureViewState(): String? = null
 
     override suspend fun wordCount(): WordCount {
-        if (document.state.value != OfficeClient.State.Ready) return WordCount(null, null, "The document is still opening.")
+        if (document.state.value != OfficeClient.State.Ready) return WordCount(null, null, R.string.doc_word_count_still_opening)
         val selected = runCatching { document.selectedText() }.getOrNull()
         val selection = selected?.takeIf { it.isNotBlank() }?.let { withContext(Dispatchers.Default) { Count(WordCounter.count(it), WordCounter.countChars(it)) } }
         val total = if (kind == DocumentKind.WORD) lastTotals else null
         val note = when {
-            selected == null -> "The selection could not be read."
-            total == null && kind == DocumentKind.WORD -> "Document totals appear once the document has finished laying out."
-            total == null -> "Totals are counted for text documents. Select cells or text to count them."
+            selected == null -> R.string.doc_word_count_selection_unreadable
+            total == null && kind == DocumentKind.WORD -> R.string.doc_word_count_still_laying_out
+            total == null -> R.string.doc_word_count_text_only
             else -> null
         }
         return WordCount(total, selection, note)

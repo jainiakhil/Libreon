@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import dev.offlineoffice.app.R
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -36,7 +37,7 @@ class FileAccess(private val context: Context) {
             }
         }
         DocumentMeta(
-            displayName = name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Untitled",
+            displayName = name ?: uri.lastPathSegment?.substringAfterLast('/') ?: context.getString(R.string.doc_untitled),
             mimeType = resolver.getType(uri),
             size = size,
             lastModified = lastModified(uri),
@@ -92,8 +93,8 @@ class FileAccess(private val context: Context) {
             }
             val written = resolver.openOutputStream(uri, "wt")?.use { out ->
                 source.inputStream().use { it.copyTo(out) }
-            } ?: throw IOException("Provider refused to open $uri for writing")
-            if (written != source.length()) throw IOException("Short write: $written of ${source.length()} bytes")
+            } ?: throw IOException(context.getString(R.string.doc_error_open_for_writing, uri.toString()))
+            if (written != source.length()) throw IOException(context.getString(R.string.doc_error_short_write, written, source.length()))
             // Providers such as MediaStore update their SIZE column lazily, so verify by reading back.
             val readBack = resolver.openInputStream(uri)?.use { input ->
                 val buffer = ByteArray(64 * 1024)
@@ -106,7 +107,7 @@ class FileAccess(private val context: Context) {
                 total
             }
             if (readBack != null && readBack != source.length()) {
-                throw IOException("Verification failed: read back $readBack of ${source.length()} bytes")
+                throw IOException(context.getString(R.string.doc_error_verification_failed, readBack, source.length()))
             }
             written
         }

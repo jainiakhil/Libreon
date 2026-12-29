@@ -4,6 +4,7 @@ package dev.offlineoffice.app.tabs
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.data.AppDatabase
 import dev.offlineoffice.app.data.GrantType
 import dev.offlineoffice.app.data.RecentEntity
@@ -17,6 +18,7 @@ import dev.offlineoffice.app.session.PdfExport
 import dev.offlineoffice.app.session.PdfSession
 import dev.offlineoffice.app.session.SessionBudget
 import dev.offlineoffice.app.session.TextSession
+import dev.offlineoffice.app.text.UnmappableTextException
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -123,7 +125,7 @@ class TabManager(
 
             val meta = files.meta(uri)
             val kind = DocumentKind.detect(meta.displayName, meta.mimeType ?: mimeHint)
-                ?: throw IllegalArgumentException("Unsupported file: ${meta.displayName}")
+                ?: throw IllegalArgumentException(context.getString(R.string.doc_unsupported_file, meta.displayName))
             val id = UUID.randomUUID().toString()
             val persisted = files.tryPersist(uri, writable = true) || files.hasPersistedGrant(uri)
             val grant = when {
@@ -344,14 +346,14 @@ class TabManager(
     }
 
     suspend fun save(id: String): SaveResult = mutex.withLock {
-        val tab = _tabs.value.firstOrNull { it.id == id } ?: return@withLock SaveResult.Failed("No such tab")
+        val tab = _tabs.value.firstOrNull { it.id == id } ?: return@withLock SaveResult.Failed(context.getString(R.string.doc_error_no_such_tab))
         if (tab.grant == GrantType.PRIVATE_COPY) return@withLock SaveResult.NeedsSaveAs
         writeBack(tab, Uri.parse(tab.uri), checkExternal = true)
     }
 
     /** Saves to a new location chosen with ACTION_CREATE_DOCUMENT; the tab then points there. */
     suspend fun saveAs(id: String, target: Uri): SaveResult = mutex.withLock {
-        val tab = _tabs.value.firstOrNull { it.id == id } ?: return@withLock SaveResult.Failed("No such tab")
+        val tab = _tabs.value.firstOrNull { it.id == id } ?: return@withLock SaveResult.Failed(context.getString(R.string.doc_error_no_such_tab))
         files.tryPersist(target, writable = true)
         val result = writeBack(tab, target, checkExternal = false)
         if (result == SaveResult.Saved) {
@@ -370,18 +372,22 @@ class TabManager(
      * without saving it: for sharing and exporting.
      */
     suspend fun exportCopy(id: String, target: File, asPdf: Boolean = false) = mutex.withLock {
-        val session = (_sessions.value[id] as? SessionState.Ready)?.session ?: throw IOException("The document is not open")
+        val session = (_sessions.value[id] as? SessionState.Ready)?.session ?: throw IOException(context.getString(R.string.doc_error_not_open))
         session.finishEdits()
         if (asPdf) {
-            (session as? PdfExport ?: throw IOException("This document cannot be exported as PDF")).exportPdf(target)
+            (session as? PdfExport ?: throw IOException(context.getString(R.string.doc_error_cannot_export_pdf))).exportPdf(target)
         } else {
-            session.writeTo(target)
+            try {
+                session.writeTo(target)
+            } catch (e: UnmappableTextException) {
+                throw IOException(context.getString(R.string.doc_unmappable_text, e.char, e.charset), e)
+            }
         }
     }
 
     /** Saves over the original even though it changed on disk (after the user confirmed). */
     suspend fun overwrite(id: String): SaveResult = mutex.withLock {
-        val tab = _tabs.value.firstOrNull { it.id == id } ?: return@withLock SaveResult.Failed("No such tab")
+        val tab = _tabs.value.firstOrNull { it.id == id } ?: return@withLock SaveResult.Failed(context.getString(R.string.doc_error_no_such_tab))
         writeBack(tab, Uri.parse(tab.uri), checkExternal = false)
     }
 
@@ -476,7 +482,7 @@ class TabManager(
     }
 
     private fun createSession(tab: TabEntity): DocumentSession = when (tab.kind.engine) {
-        DocumentKind.Engine.PDF -> PdfSession(tab.id).apply { documentName = tab.displayName }
+        DocumentKind.Engine.PDF -> PdfSession(tab.id, context).apply { documentName = tab.displayName }
         DocumentKind.Engine.TEXT -> TextSession(tab.id, tab.kind)
         DocumentKind.Engine.OFFICE -> OfficeSession(tab.id, tab.kind, context, File(context.noBackupFilesDir, "office/${tab.id}")) { darkPagesFor(tab.id) }
     }
@@ -565,7 +571,7 @@ class TabManager(
 
     private suspend fun writeBack(tab: TabEntity, target: Uri, checkExternal: Boolean): SaveResult {
         val session = (_sessions.value[tab.id] as? SessionState.Ready)?.session
-            ?: return SaveResult.Failed("Document is not loaded")
+            ?: return SaveResult.Failed(context.getString(R.string.doc_error_not_loaded))
         val dir = File(recoveryRoot, tab.id).apply { mkdirs() }
         val temp = File(dir, "save.tmp")
         return try {
@@ -590,6 +596,9 @@ class TabManager(
             SaveResult.Conflict
         } catch (e: SecurityException) {
             SaveResult.NeedsSaveAs
+        } catch (e: UnmappableTextException) {
+            Log.e(TAG, "save ${tab.displayName}", e)
+            SaveResult.Failed(context.getString(R.string.doc_unmappable_text, e.char, e.charset))
         } catch (e: Exception) {
             Log.e(TAG, "save ${tab.displayName}", e)
             SaveResult.Failed(e.message ?: e.javaClass.simpleName)

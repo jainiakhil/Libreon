@@ -134,7 +134,7 @@ class OfficeService : Service() {
         } catch (e: RuntimeException) {
             Log.e(TAG, "attach", e)
             releaseHost()
-            send(P.STATE, arg1 = P.STATE_FAILED, data = messageBundle("The document could not be shown (${e.message ?: e.javaClass.simpleName})"))
+            send(P.STATE, arg1 = P.STATE_FAILED, data = messageBundle(getString(R.string.office_error_show_failed, e.message ?: e.javaClass.simpleName)))
         }
     }
 

@@ -41,7 +41,7 @@ object OfficeFonts {
         val dir = dir(context).apply { mkdirs() }
         val temp = File(dir, ".adding")
         try {
-            val input = resolver.openInputStream(uri) ?: throw IOException("$displayName could not be read.")
+            val input = resolver.openInputStream(uri) ?: throw IOException(context.getString(R.string.office_font_error_unreadable, displayName))
             input.use { source ->
                 temp.outputStream().use { out ->
                     val buffer = ByteArray(64 * 1024)
@@ -50,21 +50,21 @@ object OfficeFonts {
                         val n = source.read(buffer)
                         if (n < 0) break
                         total += n
-                        if (total > MAX_BYTES) throw IOException("$displayName is too large to be a font.")
+                        if (total > MAX_BYTES) throw IOException(context.getString(R.string.office_font_error_too_large, displayName))
                         out.write(buffer, 0, n)
                     }
                 }
             }
             val kind = kind(temp) ?: throw IOException(
-                if (isWebFont(temp)) "$displayName is a web font (.woff), which documents can't use. Add the .ttf or .otf version."
-                else "$displayName isn't a font file. Libreon can add .ttf, .otf and .ttc fonts."
+                if (isWebFont(temp)) context.getString(R.string.office_font_error_web_font, displayName)
+                else context.getString(R.string.office_font_error_not_a_font, displayName)
             )
-            val name = fontName(temp) ?: throw IOException("$displayName looks damaged: its font name could not be read.")
+            val name = fontName(temp) ?: throw IOException(context.getString(R.string.office_font_error_damaged, displayName))
             val base = displayName.substringBeforeLast('.').replace(Regex("[^\\p{L}\\p{N} ._()-]"), "_").ifBlank { "font" }
             val target = File(dir, "$base.$kind")
             if (!temp.renameTo(target)) {
                 target.delete()
-                if (!temp.renameTo(target)) throw IOException("$displayName could not be saved.")
+                if (!temp.renameTo(target)) throw IOException(context.getString(R.string.office_font_error_save_failed, displayName))
             }
             return name
         } finally {

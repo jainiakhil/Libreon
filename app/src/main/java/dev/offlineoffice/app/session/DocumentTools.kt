@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.offlineoffice.app.session
 
+import androidx.annotation.StringRes
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /** Find and word count, offered for every kind of document from the app bar. */
@@ -25,7 +26,7 @@ data class Count(val words: Int, val chars: Int)
  * [document] and [selection] are null when they cannot be counted ([selection] also when
  * nothing is selected); [note] explains a missing figure.
  */
-data class WordCount(val document: Count?, val selection: Count?, val note: String? = null)
+data class WordCount(val document: Count?, val selection: Count?, @StringRes val note: Int? = null)
 
 /** Reads the totals out of Writer's status-bar word count line. */
 object WriterWordCount {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.offlineoffice.app.session
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
 import android.util.Log
@@ -8,6 +9,7 @@ import android.util.LruCache
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.doc.DocumentKind
 import dev.offlineoffice.app.text.WordCounter
 import dev.offlineoffice.pdf.AnnotType
@@ -45,7 +47,7 @@ import org.json.JSONObject
  * descriptor, so nothing (e.g. the TabManager refreshing the working copy after a save) can
  * change the bytes PDFium reads lazily, and incremental saves can always append to them.
  */
-class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, DocumentTools {
+class PdfSession(override val tabId: String, private val context: Context) : DocumentSession, SaveAdvice, DocumentTools {
     override val kind = DocumentKind.PDF
 
     /** The file's name, for things made from it (such as page images). */
@@ -314,7 +316,7 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
     override val findRequests = findRequestFlow()
 
     override suspend fun wordCount(): WordCount {
-        if (document == null) return WordCount(null, null, "Unlock the document to count its words.")
+        if (document == null) return WordCount(null, null, R.string.doc_word_count_pdf_locked)
         var words = 0
         var chars = 0
         for (index in pageSizes.indices) {
@@ -325,7 +327,7 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
             }
         }
         val selection = selectedText?.takeIf { it.isNotBlank() }?.let { Count(WordCounter.count(it), WordCounter.countChars(it)) }
-        val note = if (words == 0 && pageSizes.isNotEmpty()) "No text was found: this PDF may be scanned images." else null
+        val note = if (words == 0 && pageSizes.isNotEmpty()) R.string.doc_word_count_pdf_no_text else null
         return WordCount(Count(words, chars), selection, note)
     }
 
@@ -374,7 +376,7 @@ class PdfSession(override val tabId: String) : DocumentSession, SaveAdvice, Docu
         runningEdits.toList().joinAll()
         for (mark in _marks.value) {
             if (mark.isBlank) removeMark(mark.id)
-            else if (!commit(mark)) throw IOException("could not add what was placed on page ${mark.page + 1}")
+            else if (!commit(mark)) throw IOException(context.getString(R.string.doc_pdf_commit_mark_failed, mark.page + 1))
         }
     }
 

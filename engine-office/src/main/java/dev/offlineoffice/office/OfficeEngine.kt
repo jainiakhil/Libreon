@@ -22,7 +22,6 @@ internal object OfficeEngine {
     private const val TAG = "OfficeEngine"
     private const val ASSETS_STAMP = "lok-assets.stamp"
     private const val CALL_TIMEOUT_MS = 60_000L
-    private const val STUCK_MESSAGE = "The Office engine stopped responding. Restart the app to open Office documents again."
 
     private val thread = Executors.newSingleThreadExecutor { Thread(it, "office-engine") }
     private val prepareLock = Mutex()
@@ -35,7 +34,7 @@ internal object OfficeEngine {
     /** Loads the native code and unpacks the engine's runtime files after each app update. */
     suspend fun prepare(context: Context) = prepareLock.withLock {
         if (prepared) return@withLock
-        call {
+        call(context) {
             val app = context.applicationContext
             val info = app.packageManager.getPackageInfo(app.packageName, 0)
             val stamp = "${info.longVersionCode}:${info.lastUpdateTime}"
@@ -52,8 +51,8 @@ internal object OfficeEngine {
     }
 
     /** Runs [block] on the engine thread, giving up (for good) if it never returns. */
-    suspend fun <T> call(block: () -> T): T {
-        if (stuck) throw IOException(STUCK_MESSAGE)
+    suspend fun <T> call(context: Context, block: () -> T): T {
+        if (stuck) throw IOException(context.getString(R.string.office_error_engine_stuck))
         // Not withContext: that would keep waiting for a blocked call after the timeout.
         val result = CompletableDeferred<T>()
         thread.execute { runCatching(block).fold(result::complete, result::completeExceptionally) }
@@ -61,7 +60,7 @@ internal object OfficeEngine {
             withTimeout(CALL_TIMEOUT_MS) { result.await() }
         } catch (e: TimeoutCancellationException) {
             stuck = true
-            throw IOException(STUCK_MESSAGE, e)
+            throw IOException(context.getString(R.string.office_error_engine_stuck), e)
         }
     }
 

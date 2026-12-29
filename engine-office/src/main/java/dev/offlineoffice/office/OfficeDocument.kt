@@ -163,21 +163,18 @@ internal class OfficeDocument(private val context: Context, val file: File) {
         val webViewVersion = WebView.getCurrentWebViewPackage()?.versionName
         val webViewMajor = webViewVersion?.substringBefore('.')?.toIntOrNull()
         if (webViewMajor != null && webViewMajor < MIN_WEBVIEW_MAJOR) {
-            _state.value = State.Failed(
-                "Office documents need a newer Android System WebView (this phone has version " +
-                    "$webViewMajor, and $MIN_WEBVIEW_MAJOR or newer is needed). Update \"Android System WebView\" " +
-                    "in the Play Store or your app store, then tap Reload.",
-            )
+            _state.value = State.Failed(context.getString(R.string.office_error_webview_old, webViewMajor, MIN_WEBVIEW_MAJOR))
             return
         }
         OfficeEngine.prepare(context)
         val notebookbar = context.resources.configuration.smallestScreenWidthDp >= 600
         val fileUrl = Uri.fromFile(file).toString()
-        OfficeEngine.call {
+        val author = context.getString(R.string.office_default_author)
+        OfficeEngine.call(context) {
             bridge.createCOOLWSD(
                 context.applicationInfo.dataDir, context.cacheDir.absolutePath,
                 context.packageResourcePath, context.assets, fileUrl,
-                if (notebookbar) "notebookbar" else "classic", USER_NAME,
+                if (notebookbar) "notebookbar" else "classic", author,
             )
         }
         val page = Uri.parse(FRONT_END).buildUpon()
@@ -205,9 +202,9 @@ internal class OfficeDocument(private val context: Context, val file: File) {
         val result = CompletableDeferred<Boolean>()
         pendingSave.set(result)
         try {
-            OfficeEngine.call { bridge.postMobileMessageNative("save dontTerminateEdit=1 dontSaveIfUnmodified=0 extendedData=") }
+            OfficeEngine.call(context) { bridge.postMobileMessageNative("save dontTerminateEdit=1 dontSaveIfUnmodified=0 extendedData=") }
             val ok = withTimeout(SAVE_TIMEOUT_MS) { result.await() }
-            if (!ok) throw IOException("The document could not be saved")
+            if (!ok) throw IOException(context.getString(R.string.office_error_save_failed))
         } finally {
             pendingSave.compareAndSet(result, null)
         }
@@ -231,7 +228,7 @@ internal class OfficeDocument(private val context: Context, val file: File) {
         val result = CompletableDeferred<String>()
         pendingSelection.getAndSet(result)?.cancel()
         try {
-            OfficeEngine.call { bridge.postMobileMessageNative("gettextselection mimetype=text/plain;charset=utf-8") }
+            OfficeEngine.call(context) { bridge.postMobileMessageNative("gettextselection mimetype=text/plain;charset=utf-8") }
             return withTimeout(SELECTION_TIMEOUT_MS) { result.await() }
         } finally {
             pendingSelection.compareAndSet(result, null)
@@ -268,8 +265,8 @@ internal class OfficeDocument(private val context: Context, val file: File) {
     suspend fun exportPdf(target: File) {
         check(_state.value == State.Ready) { "The document is not open" }
         target.delete()
-        OfficeEngine.call { bridge.saveAs(Uri.fromFile(target).toString(), "pdf", null) }
-        if (target.length() == 0L) throw IOException("The PDF could not be written")
+        OfficeEngine.call(context) { bridge.saveAs(Uri.fromFile(target).toString(), "pdf", null) }
+        if (target.length() == 0L) throw IOException(context.getString(R.string.office_error_pdf_export_failed))
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -369,7 +366,7 @@ internal class OfficeDocument(private val context: Context, val file: File) {
             is EngineEvent.Modified -> _modified.value = event.modified
             is EngineEvent.SaveResult -> pendingSave.get()?.complete(event.success)
             EngineEvent.Loaded -> onReady()
-            is EngineEvent.LoadFailed -> _state.value = State.Failed("The engine could not open this document (${event.kind})")
+            is EngineEvent.LoadFailed -> _state.value = State.Failed(context.getString(R.string.office_error_engine_load_failed, event.kind))
             is EngineEvent.WordCount -> _wordCount.value = event.text
             is EngineEvent.SearchResults -> _searchResults.tryEmit(event.count)
             EngineEvent.SearchNotFound -> _searchResults.tryEmit(0)
@@ -426,7 +423,7 @@ internal class OfficeDocument(private val context: Context, val file: File) {
             // The page closed its document view (its "close" button is hidden by branding.css,
             // but this is the safety net). The engine keeps running, so offer Reload rather than
             // leave a blank page.
-            "BYE" -> _state.value = State.Failed("The document view was closed.")
+            "BYE" -> _state.value = State.Failed(context.getString(R.string.office_error_view_closed))
             "hideProgressbar" -> onReady()
             OPEN_LINK -> {
                 val url = message.substringAfter(' ', "").trim()
@@ -486,7 +483,6 @@ internal class OfficeDocument(private val context: Context, val file: File) {
         const val FRONT_END = "file:///android_asset/dist/cool.html"
         /** The front-end uses class static blocks (94) and structuredClone (98). */
         const val MIN_WEBVIEW_MAJOR = 98
-        const val USER_NAME = "Me"
         const val SAVE_TIMEOUT_MS = 120_000L
         const val SELECTION_TIMEOUT_MS = 10_000L
         const val CLIPBOARD_SETTLE_MS = 600L
