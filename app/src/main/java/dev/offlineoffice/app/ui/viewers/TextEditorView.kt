@@ -60,6 +60,7 @@ import dev.offlineoffice.app.session.TextSession.Mode
 import dev.offlineoffice.app.session.TextSession.Pane
 import dev.offlineoffice.app.text.JsonFormatter
 import dev.offlineoffice.app.text.WordCounter
+import dev.offlineoffice.app.ui.SlimBar
 import dev.offlineoffice.app.ui.viewers.text.CsvTableView
 import dev.offlineoffice.app.ui.viewers.text.EditorController
 import dev.offlineoffice.app.ui.viewers.text.EditorPane
@@ -251,16 +252,18 @@ fun TextEditorView(session: TextSession) {
         val wide = maxWidth >= SPLIT_MIN_WIDTH
         val pane = session.pane.let { if (it == Pane.SPLIT && !wide) Pane.TEXT else it }
         Column(Modifier.fillMaxSize()) {
-            Toolbar(
-                session = session,
-                editable = editable,
-                pane = pane,
-                wide = wide,
-                onFind = { find.visible = !find.visible },
-                onGoToLine = { goToLine = true },
-                onEncoding = { encodingDialog = true },
-                onFormatJson = ::formatJson,
-            )
+            SlimBar {
+                Toolbar(
+                    session = session,
+                    editable = editable,
+                    pane = pane,
+                    wide = wide,
+                    onFind = { find.visible = !find.visible },
+                    onGoToLine = { goToLine = true },
+                    onEncoding = { encodingDialog = true },
+                    onFormatJson = ::formatJson,
+                )
+            }
             if (find.visible && mode !is Mode.Huge && pane in setOf(Pane.TEXT, Pane.SPLIT)) {
                 FindReplaceBar(
                     find = find,

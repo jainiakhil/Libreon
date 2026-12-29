@@ -98,6 +98,7 @@ import dev.offlineoffice.app.session.PdfSession
 import dev.offlineoffice.app.text.WordCounter
 import dev.offlineoffice.app.ui.LocalBarsHidden
 import dev.offlineoffice.app.ui.LocalFullScreen
+import dev.offlineoffice.app.ui.SlimBar
 import dev.offlineoffice.app.ui.openExternalLink
 import dev.offlineoffice.pdf.AnnotType
 import dev.offlineoffice.pdf.FormType
@@ -168,11 +169,13 @@ fun PdfViewer(session: PdfSession) {
             enter = expandVertically(expandFrom = Alignment.Bottom),
             exit = shrinkVertically(shrinkTowards = Alignment.Bottom),
         ) {
-            PdfToolbar(
-                state = state,
-                onThumbnails = { state.commitEdit(); state.finishDrawing(); showThumbnails = true },
-                onSign = { state.commitEdit(); state.finishDrawing(); state.signatureTarget = null; showSignatures = true },
-            )
+            SlimBar {
+                PdfToolbar(
+                    state = state,
+                    onThumbnails = { state.commitEdit(); state.finishDrawing(); showThumbnails = true },
+                    onSign = { state.commitEdit(); state.finishDrawing(); state.signatureTarget = null; showSignatures = true },
+                )
+            }
         }
         if (session.formType == FormType.XFA_FULL) {
             Notice(stringResource(R.string.pdf_xfa_unsupported))

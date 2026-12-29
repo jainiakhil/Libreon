@@ -9,6 +9,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,10 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,6 +62,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LeadingIconTab
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -67,6 +72,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -78,6 +84,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -91,6 +98,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.core.view.WindowCompat
@@ -134,6 +142,7 @@ fun AppRoot(
     val tabBar by settings.tabBar.collectAsState()
     val dark = LocalDarkTheme.current
     val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val short = shortWindow
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -209,6 +218,7 @@ fun AppRoot(
                 exit = shrinkVertically(shrinkTowards = Alignment.Bottom),
             ) { Column {
                 TopAppBar(
+                    expandedHeight = if (short) SLIM_APP_BAR else TopAppBarDefaults.TopAppBarExpandedHeight,
                     title = {
                         if (active == null) {
                             HomeTitle()
@@ -277,12 +287,14 @@ fun AppRoot(
                         val index = tabList.indexOfFirst { it.id == active?.id }
                         PrimaryScrollableTabRow(selectedTabIndex = index.coerceAtLeast(0), edgePadding = 8.dp) {
                             tabList.forEach { tab ->
-                                Tab(
-                                    selected = tab.id == active?.id,
-                                    onClick = { select(tab.id) },
-                                    text = { Text(tab.displayName + if (tab.dirty) " •" else "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    icon = { Icon(tab.kind.icon, null, Modifier.size(18.dp)) },
-                                )
+                                val selected = tab.id == active?.id
+                                val text = @Composable { Text(tab.displayName + if (tab.dirty) " •" else "", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                val icon = @Composable { Icon(tab.kind.icon, null, Modifier.size(18.dp)) }
+                                if (short) {
+                                    LeadingIconTab(selected, onClick = { select(tab.id) }, text = text, icon = icon, modifier = Modifier.height(SLIM_BAR))
+                                } else {
+                                    Tab(selected, onClick = { select(tab.id) }, text = text, icon = icon)
+                                }
                             }
                         }
                     }
@@ -333,8 +345,15 @@ fun AppRoot(
     }
 
     if (fullScreen) {
+        // Bottom left, above a sheet's formula bar and tabs or the editing bar: the top has the
+        // hints and the page's zoom buttons, the bottom right its pencil button.
+        val density = LocalDensity.current
+        val offset = IntOffset(
+            WindowInsets.displayCutout.getLeft(density, LayoutDirection.Ltr),
+            -(WindowInsets.ime.getBottom(density) + with(density) { 68.dp.roundToPx() }),
+        )
         // A popup is its own window, so it stays above an Office page's surface.
-        Popup(alignment = Alignment.TopEnd, offset = IntOffset(0, 0)) {
+        Popup(alignment = AbsoluteAlignment.BottomLeft, offset = offset) {
             Surface(
                 Modifier.padding(12.dp),
                 shape = CircleShape,
@@ -614,15 +633,26 @@ private fun FullScreenEffect(fullScreen: Boolean) {
 /** The app's name and caption, with its logo, for the top bar on Home. */
 @Composable
 private fun HomeTitle() {
+    val name = @Composable { Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge) }
+    val tagline = @Composable {
+        Text(
+            stringResource(R.string.app_tagline),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Image(painterResource(R.drawable.libreon_logo), null, Modifier.size(36.dp))
-        Column(Modifier.padding(start = 10.dp)) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
-            Text(
-                stringResource(R.string.app_tagline),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+        Image(painterResource(R.drawable.libreon_logo), null, Modifier.size(if (shortWindow) 30.dp else 36.dp))
+        if (shortWindow) {
+            Row(Modifier.padding(start = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                name()
+                tagline()
+            }
+        } else {
+            Column(Modifier.padding(start = 10.dp)) {
+                name()
+                tagline()
+            }
         }
     }
 }
