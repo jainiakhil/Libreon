@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.offlineoffice.app.R
 import dev.offlineoffice.pdf.FormField
 import dev.offlineoffice.pdf.FormType
 import dev.offlineoffice.pdf.Highlight
@@ -123,12 +125,13 @@ fun PdfPageItem(state: PdfViewerState, index: Int) {
     val ink = state.ink?.takeIf { it.page == index }
     val shape = state.shape?.takeIf { it.page == index }
     val selectionColor = MaterialTheme.colorScheme.primary
+    val pageDesc = stringResource(R.string.pdf_page_number, index + 1)
 
     Box(
         Modifier
             .pixelSize(widthPx, heightPx)
             .background(Color.White)
-            .semantics { contentDescription = "Page ${index + 1}" }
+            .semantics { contentDescription = pageDesc }
             .onGloballyPositioned { c ->
                 val pos = c.positionInRoot()
                 val b = c.boundsInRoot()
@@ -252,21 +255,23 @@ private fun ChoiceMenu(state: PdfViewerState, field: FormField, scale: Float) {
     Box(Modifier.offset { IntOffset(r.left.roundToInt(), r.bottom.roundToInt()) }) {
         DropdownMenu(expanded = true, onDismissRequest = { state.choosing = null }) {
             if (field.options.isEmpty()) {
-                DropdownMenuItem(text = { Text("No options") }, onClick = { state.choosing = null })
+                DropdownMenuItem(text = { Text(stringResource(R.string.pdf_form_no_options)) }, onClick = { state.choosing = null })
             }
+            val selectedDesc = stringResource(R.string.pdf_selected)
+            val notSelectedDesc = stringResource(R.string.pdf_not_selected)
             field.options.forEachIndexed { i, option ->
                 DropdownMenuItem(
                     text = { Text((if (option.selected) "✓ " else "") + option.label) },
                     onClick = { state.choose(field, i) },
                     modifier = Modifier.semantics {
                         role = if (field.multiSelect) Role.Checkbox else Role.RadioButton
-                        stateDescription = if (option.selected) "Selected" else "Not selected"
+                        stateDescription = if (option.selected) selectedDesc else notSelectedDesc
                     },
                 )
             }
             if (field.editableChoice) {
                 DropdownMenuItem(
-                    text = { Text("Type a value…") },
+                    text = { Text(stringResource(R.string.pdf_form_type_value)) },
                     onClick = { state.choosing = null; state.editing = FieldEdit(field) },
                 )
             }

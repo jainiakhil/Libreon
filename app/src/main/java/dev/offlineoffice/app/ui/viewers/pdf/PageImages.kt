@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -30,9 +31,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.session.PdfSession
 import java.io.File
 import java.io.IOException
@@ -41,15 +45,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Image formats pages can be saved in. */
-enum class PageImageFormat(val label: String, val extension: String, val mimeType: String, val compress: Bitmap.CompressFormat, val quality: Int) {
-    JPEG("JPEG (smaller files)", "jpg", "image/jpeg", Bitmap.CompressFormat.JPEG, 92),
-    PNG("PNG (sharpest, larger files)", "png", "image/png", Bitmap.CompressFormat.PNG, 100),
+enum class PageImageFormat(@StringRes val label: Int, val extension: String, val mimeType: String, val compress: Bitmap.CompressFormat, val quality: Int) {
+    JPEG(R.string.pdf_page_images_format_jpeg, "jpg", "image/jpeg", Bitmap.CompressFormat.JPEG, 92),
+    PNG(R.string.pdf_page_images_format_png, "png", "image/png", Bitmap.CompressFormat.PNG, 100),
 }
 
 /** Resolution: dots per inch of the page. */
-enum class PageImageQuality(val label: String, val dpi: Int) {
-    STANDARD("Standard (150 dpi), good for sharing", 150),
-    HIGH("High (300 dpi), good for printing", 300),
+enum class PageImageQuality(@StringRes val label: Int, val dpi: Int) {
+    STANDARD(R.string.pdf_page_images_quality_standard, 150),
+    HIGH(R.string.pdf_page_images_quality_high, 300),
 }
 
 /**
@@ -87,24 +91,36 @@ fun PageImagesDialog(session: PdfSession, documentName: String, selection: List<
                 if (share) {
                     shareImages(context, uris, format)
                 } else {
-                    val what = if (uris.size == 1) "1 image" else "${uris.size} images"
-                    Toast.makeText(context, "Saved $what to Pictures/Libreon/$base", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        context,
+                        context.resources.getQuantityString(R.plurals.pdf_page_images_saved, uris.size, uris.size, base),
+                        Toast.LENGTH_LONG,
+                    ).show()
                 }
                 onDismiss()
             }.onFailure {
-                Toast.makeText(context, "Could not save the images: ${it.message ?: it.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.pdf_page_images_save_failed, it.message ?: it.javaClass.simpleName),
+                    Toast.LENGTH_LONG,
+                ).show()
             }
         }
     }
 
     AlertDialog(
         onDismissRequest = { if (progress == null) onDismiss() },
-        title = { Text(if (pages.size == 1) "Save page ${pages.first() + 1} as an image" else "Save ${pages.size} pages as images") },
+        title = {
+            Text(
+                if (pages.size == 1) stringResource(R.string.pdf_page_images_title_single, pages.first() + 1)
+                else pluralStringResource(R.plurals.pdf_page_images_title_multiple, pages.size, pages.size),
+            )
+        },
         text = {
             val busy = progress
             if (busy != null) {
                 Column {
-                    Text("Page ${busy.first + 1} of ${busy.second}…")
+                    Text(stringResource(R.string.pdf_page_images_progress, busy.first + 1, busy.second))
                     LinearProgressIndicator(
                         progress = { busy.first / busy.second.toFloat().coerceAtLeast(1f) },
                         modifier = Modifier.padding(top = 12.dp),
@@ -114,28 +130,28 @@ fun PageImagesDialog(session: PdfSession, documentName: String, selection: List<
                 Column {
                     if (selection == null) {
                         Text(
-                            "To save only some pages, select them in Pages (the grid button) first.",
+                            stringResource(R.string.pdf_page_images_select_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Choice("Format", PageImageFormat.entries, format, { it.label }) { format = it }
-                    Choice("Quality", PageImageQuality.entries, quality, { it.label }) { quality = it }
+                    Choice(stringResource(R.string.pdf_page_images_format), PageImageFormat.entries, format, { it.label }) { format = it }
+                    Choice(stringResource(R.string.pdf_page_images_quality), PageImageQuality.entries, quality, { it.label }) { quality = it }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { export(share = false) }, enabled = progress == null) { Text("Save to gallery") } },
+        confirmButton = { TextButton(onClick = { export(share = false) }, enabled = progress == null) { Text(stringResource(R.string.pdf_page_images_save_to_gallery)) } },
         dismissButton = {
             Row {
-                TextButton(onClick = { export(share = true) }, enabled = progress == null) { Text("Share") }
-                TextButton(onClick = onDismiss, enabled = progress == null) { Text("Cancel") }
+                TextButton(onClick = { export(share = true) }, enabled = progress == null) { Text(stringResource(R.string.pdf_page_images_share)) }
+                TextButton(onClick = onDismiss, enabled = progress == null) { Text(stringResource(R.string.pdf_cancel)) }
             }
         },
     )
 }
 
 @Composable
-private fun <T> Choice(title: String, options: List<T>, chosen: T, label: (T) -> String, onChoose: (T) -> Unit) {
+private fun <T> Choice(title: String, options: List<T>, chosen: T, label: (T) -> Int, onChoose: (T) -> Unit) {
     Text(title, Modifier.padding(top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
     Column(Modifier.selectableGroup()) {
         options.forEach { option ->
@@ -144,7 +160,7 @@ private fun <T> Choice(title: String, options: List<T>, chosen: T, label: (T) ->
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = option == chosen, onClick = null)
-                Text(label(option), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(label(option)), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -176,7 +192,7 @@ private suspend fun writePage(
             if (forShare) {
                 val dir = File(context.cacheDir, "share/images").apply { mkdirs() }
                 val file = File(dir, name)
-                file.outputStream().use { if (!bitmap.compress(format.compress, format.quality, it)) throw IOException("could not encode the image") }
+                file.outputStream().use { if (!bitmap.compress(format.compress, format.quality, it)) throw IOException(context.getString(R.string.pdf_page_images_encode_failed)) }
                 FileProvider.getUriForFile(context, "${context.packageName}.files", file)
             } else {
                 val values = ContentValues().apply {
@@ -187,9 +203,9 @@ private suspend fun writePage(
                 }
                 val resolver = context.contentResolver
                 val uri = resolver.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
-                    ?: throw IOException("the gallery refused the image")
+                    ?: throw IOException(context.getString(R.string.pdf_page_images_gallery_refused))
                 try {
-                    resolver.openOutputStream(uri)!!.use { if (!bitmap.compress(format.compress, format.quality, it)) throw IOException("could not encode the image") }
+                    resolver.openOutputStream(uri)!!.use { if (!bitmap.compress(format.compress, format.quality, it)) throw IOException(context.getString(R.string.pdf_page_images_encode_failed)) }
                     resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
                 } catch (e: Exception) {
                     resolver.delete(uri, null, null)

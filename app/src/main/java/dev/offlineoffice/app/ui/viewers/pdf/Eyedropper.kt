@@ -4,6 +4,7 @@ package dev.offlineoffice.app.ui.viewers.pdf
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -27,6 +28,7 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.offlineoffice.app.R
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -68,7 +70,7 @@ class Eyedropper(val markId: Long, private val state: PdfViewerState, private va
             job?.join()
             finger = null
             val color = colorAt(at)
-            if (color == null) state.showMessage("Tap on a page to pick a colour") else state.pickedColor(this@Eyedropper, color)
+            if (color == null) state.showMessage(R.string.pdf_eyedropper_tap_page) else state.pickedColor(this@Eyedropper, color)
         }
     }
 
@@ -110,7 +112,7 @@ class Eyedropper(val markId: Long, private val state: PdfViewerState, private va
     }
 
     companion object {
-        const val HINT = "Touch the page and drag to a colour, then lift. Pinch to zoom."
+        @StringRes val HINT = R.string.pdf_eyedropper_hint
 
         /** Side of the square of pixels a colour is taken from. */
         const val PATCH = 5

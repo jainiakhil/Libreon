@@ -46,6 +46,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.session.MarkGeometry
 import dev.offlineoffice.app.session.PdfMark
 import kotlin.math.roundToInt
@@ -120,7 +122,8 @@ fun MarkBox(state: PdfViewerState, mark: PdfMark, scale: Float, selected: Boolea
                         .focusRequester(focus),
                 )
             } else {
-                Canvas(Modifier.fillMaxSize().semantics { contentDescription = mark.text.ifEmpty { "Text mark" } }) {
+                val textMarkDesc = stringResource(R.string.pdf_mark_text_description)
+                Canvas(Modifier.fillMaxSize().semantics { contentDescription = mark.text.ifEmpty { textMarkDesc } }) {
                     mark.background?.let { drawRect(Color(it)) }
                     textPaint.color = mark.argb
                     textPaint.textSize = MarkGeometry.fontSizeFor(mark.rect) * scale
@@ -128,26 +131,29 @@ fun MarkBox(state: PdfViewerState, mark: PdfMark, scale: Float, selected: Boolea
                     drawIntoCanvas { it.nativeCanvas.drawText(mark.text, 0f, baseline, textPaint) }
                 }
             }
-            is PdfMark.Symbol -> Canvas(Modifier.fillMaxSize().semantics {
-                contentDescription = if (mark.cross) "Cross mark" else "Check mark"
-            }) {
-                val pts = MarkGeometry.symbolPoints(mark.rect, mark.cross)
-                val stroke = MarkGeometry.symbolStroke(mark.rect) * scale
-                var i = 0
-                while (i + 3 < pts.size) {
-                    if (!pts[i].isNaN() && !pts[i + 2].isNaN()) {
-                        drawLine(
-                            Color(mark.argb),
-                            Offset((pts[i] - mark.rect.left) * scale, (pts[i + 1] - mark.rect.top) * scale),
-                            Offset((pts[i + 2] - mark.rect.left) * scale, (pts[i + 3] - mark.rect.top) * scale),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Round,
-                        )
+            is PdfMark.Symbol -> {
+                val symbolDesc = stringResource(if (mark.cross) R.string.pdf_mark_cross_description else R.string.pdf_mark_check_description)
+                Canvas(Modifier.fillMaxSize().semantics {
+                    contentDescription = symbolDesc
+                }) {
+                    val pts = MarkGeometry.symbolPoints(mark.rect, mark.cross)
+                    val stroke = MarkGeometry.symbolStroke(mark.rect) * scale
+                    var i = 0
+                    while (i + 3 < pts.size) {
+                        if (!pts[i].isNaN() && !pts[i + 2].isNaN()) {
+                            drawLine(
+                                Color(mark.argb),
+                                Offset((pts[i] - mark.rect.left) * scale, (pts[i + 1] - mark.rect.top) * scale),
+                                Offset((pts[i + 2] - mark.rect.left) * scale, (pts[i + 3] - mark.rect.top) * scale),
+                                strokeWidth = stroke,
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                        i += 2
                     }
-                    i += 2
                 }
             }
-            is PdfMark.Signature -> Image(mark.image.asImageBitmap(), "Signature", Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+            is PdfMark.Signature -> Image(mark.image.asImageBitmap(), stringResource(R.string.pdf_signature), Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
         }
     }
 
@@ -225,26 +231,28 @@ fun MarkBox(state: PdfViewerState, mark: PdfMark, scale: Float, selected: Boolea
         shadowElevation = 3.dp,
     ) {
         Row(Modifier.horizontalScroll(rememberScrollState())) {
-            TextButton(onClick = { state.commitMark(current) }) { Text("Done") }
-            TextButton(onClick = { state.deleteMark(current) }) { Text("Delete") }
+            TextButton(onClick = { state.commitMark(current) }) { Text(stringResource(R.string.pdf_done)) }
+            TextButton(onClick = { state.deleteMark(current) }) { Text(stringResource(R.string.pdf_delete)) }
             if (mark is PdfMark.Text) {
+                val bgStateDesc = stringResource(TextBackground.nameResOf(mark.background))
                 TextButton(
                     onClick = { choosingBackground = true },
-                    modifier = Modifier.semantics { stateDescription = TextBackground.nameOf(mark.background) },
+                    modifier = Modifier.semantics { stateDescription = bgStateDesc },
                 ) {
                     BackgroundDot(mark.background, Modifier.padding(end = 8.dp).size(20.dp))
-                    Text("Background")
+                    Text(stringResource(R.string.pdf_mark_background))
                 }
             }
             if (mark is PdfMark.Signature) {
+                val checkedStateDesc = stringResource(if (mark.asAnnotation) R.string.pdf_checked else R.string.pdf_not_checked)
                 TextButton(
                     onClick = { state.updateMark(mark.copy(asAnnotation = !mark.asAnnotation)) },
                     modifier = Modifier.semantics {
                         role = Role.Checkbox
-                        stateDescription = if (mark.asAnnotation) "Checked" else "Not checked"
+                        stateDescription = checkedStateDesc
                     },
                 ) {
-                    Text(if (mark.asAnnotation) "☑ Keep as annotation" else "☐ Keep as annotation")
+                    Text(stringResource(if (mark.asAnnotation) R.string.pdf_mark_keep_as_annotation_checked else R.string.pdf_mark_keep_as_annotation_unchecked))
                 }
             }
         }

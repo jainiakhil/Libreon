@@ -1,22 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.offlineoffice.app.ui.viewers.pdf
 
+import androidx.annotation.StringRes
+import dev.offlineoffice.app.R
 import dev.offlineoffice.pdf.PageSize
 import kotlin.math.abs
 
 /** Standard paper sizes in points (1/72 inch), portrait. */
-enum class PaperSize(val label: String, val detail: String, val width: Float, val height: Float) {
-    A3("A3", "297 × 420 mm", mm(297f), mm(420f)),
-    A4("A4", "210 × 297 mm", mm(210f), mm(297f)),
-    A5("A5", "148 × 210 mm", mm(148f), mm(210f)),
-    LETTER("Letter", "8.5 × 11 in", 612f, 792f),
-    LEGAL("Legal", "8.5 × 14 in", 612f, 1008f),
+enum class PaperSize(@StringRes val label: Int, @StringRes val detail: Int, val width: Float, val height: Float) {
+    A3(R.string.pdf_paper_a3, R.string.pdf_paper_a3_size, mm(297f), mm(420f)),
+    A4(R.string.pdf_paper_a4, R.string.pdf_paper_a4_size, mm(210f), mm(297f)),
+    A5(R.string.pdf_paper_a5, R.string.pdf_paper_a5_size, mm(148f), mm(210f)),
+    LETTER(R.string.pdf_paper_letter, R.string.pdf_paper_letter_size, 612f, 792f),
+    LEGAL(R.string.pdf_paper_legal, R.string.pdf_paper_legal_size, 612f, 1008f),
 }
 
-enum class PaperOrientation(val label: String) {
-    KEEP("Same as each page"),
-    PORTRAIT("Portrait"),
-    LANDSCAPE("Landscape"),
+enum class PaperOrientation(@StringRes val label: Int) {
+    KEEP(R.string.pdf_orientation_keep),
+    PORTRAIT(R.string.pdf_orientation_portrait),
+    LANDSCAPE(R.string.pdf_orientation_landscape),
 }
 
 object PageResize {

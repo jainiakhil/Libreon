@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.offlineoffice.app.ui.viewers.pdf
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +31,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.offlineoffice.app.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -48,7 +51,18 @@ object TextBackground {
         0xFFF8BBD0.toInt() to "light pink",
     ) + PenStore.COLORS
 
-    fun nameOf(argb: Int?): String = COLORS.firstOrNull { it.first == argb }?.second ?: "picked colour"
+    @StringRes
+    fun nameResOf(argb: Int?): Int = when (argb) {
+        null -> R.string.pdf_color_none
+        0xFFFFFFFF.toInt() -> R.string.pdf_color_white
+        0xFFFFF8E1.toInt() -> R.string.pdf_color_cream
+        0xFFEEEEEE.toInt() -> R.string.pdf_color_light_grey
+        0xFFFFF59D.toInt() -> R.string.pdf_color_light_yellow
+        0xFFC8E6C9.toInt() -> R.string.pdf_color_light_green
+        0xFFBBDEFB.toInt() -> R.string.pdf_color_light_blue
+        0xFFF8BBD0.toInt() -> R.string.pdf_color_light_pink
+        else -> if (PenStore.COLORS.any { it.first == argb }) PenStore.colorNameRes(argb) else R.string.pdf_color_picked
+    }
 
     /** Black text, or white where the background is too dark for it. */
     fun inkOn(background: Int?): Int =
@@ -103,33 +117,33 @@ fun BackgroundDot(argb: Int?, modifier: Modifier) {
 fun BackgroundDialog(current: Int?, onPick: (Int?) -> Unit, onEyedropper: () -> Unit, onDismiss: () -> Unit) {
     var color by remember { mutableStateOf(current) }
     val colors = remember {
-        if (TextBackground.COLORS.any { it.first == current }) TextBackground.COLORS
-        else TextBackground.COLORS + (current to TextBackground.nameOf(current))
+        val base = TextBackground.COLORS.map { it.first }
+        if (current in base) base else base + current
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Text background") },
+        title = { Text(stringResource(R.string.pdf_text_background_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ColorSwatches(colors, color, onPick = { color = it })
+                ColorSwatches(colors, TextBackground::nameResOf, color, onPick = { color = it })
                 AssistChip(
                     onClick = onEyedropper,
-                    label = { Text("Pick from the page") },
+                    label = { Text(stringResource(R.string.pdf_text_background_pick)) },
                     leadingIcon = { Icon(Icons.Outlined.Colorize, null, Modifier.size(18.dp)) },
                 )
                 Box(
                     Modifier.fillMaxWidth().background(Color(color ?: 0xFFFFFFFF.toInt()), MaterialTheme.shapes.small).padding(12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Sample text", color = Color(TextBackground.inkOn(color)))
+                    Text(stringResource(R.string.pdf_text_background_sample), color = Color(TextBackground.inkOn(color)))
                 }
                 Text(
-                    "Drag the corner of the text to cover more. What's underneath is hidden, not removed from the file.",
+                    stringResource(R.string.pdf_text_background_hint),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onPick(color) }) { Text("Done") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onPick(color) }) { Text(stringResource(R.string.pdf_done)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.pdf_cancel)) } },
     )
 }

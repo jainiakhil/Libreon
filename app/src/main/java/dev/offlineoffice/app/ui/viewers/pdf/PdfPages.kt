@@ -63,11 +63,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.session.PdfSession
 import dev.offlineoffice.pdf.PdfOpenException
 import java.io.File
@@ -105,7 +108,7 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
         scope.launch {
             val ok = runCatching { action() }.getOrElse { false }
             busy = false
-            onMessage(if (ok) done else "That didn't work")
+            onMessage(if (ok) done else context.getString(R.string.pdf_action_failed))
             if (ok) endSelection()
         }
     }
@@ -115,7 +118,7 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
     val extract = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
         val pages = extracting
         if (uri == null || pages.isEmpty()) return@rememberLauncherForActivityResult
-        run(if (pages.size == 1) "Page saved as a new PDF" else "${pages.size} pages saved as a new PDF") {
+        run(context.resources.getQuantityString(R.plurals.pdf_pages_extracted, pages.size, pages.size)) {
             val temp = File(context.cacheDir, "extract.pdf")
             try {
                 session.extractPages(pages, temp)
@@ -140,9 +143,9 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
             busy = false
             onMessage(
                 when {
-                    result.exceptionOrNull().let { it is PdfOpenException && it.needsPassword } -> "That PDF is password protected"
-                    result.getOrNull() == true -> "Pages inserted"
-                    else -> "Could not insert that file"
+                    result.exceptionOrNull().let { it is PdfOpenException && it.needsPassword } -> context.getString(R.string.pdf_insert_password_protected)
+                    result.getOrNull() == true -> context.getString(R.string.pdf_pages_inserted)
+                    else -> context.getString(R.string.pdf_insert_failed)
                 },
             )
             if (result.getOrNull() == true) endSelection()
@@ -164,10 +167,11 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
             onResize = { paper, orientation ->
                 resizing = null
                 val sizes = PageResize.plan(session.pageSizes, pages, paper, orientation)
+                val paperLabel = context.getString(paper.label)
                 if (sizes.isEmpty()) {
-                    onMessage(if (pages.size == 1) "That page is already ${paper.label}" else "Those pages are already ${paper.label}")
+                    onMessage(context.resources.getQuantityString(R.plurals.pdf_pages_already_size, pages.size, paperLabel))
                 } else {
-                    run(if (sizes.size == 1) "Page resized to ${paper.label}" else "${sizes.size} pages resized to ${paper.label}") {
+                    run(context.resources.getQuantityString(R.plurals.pdf_pages_resized, sizes.size, sizes.size, paperLabel)) {
                         session.resizePages(sizes)
                     }
                 }
@@ -180,66 +184,67 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
             Column {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (selecting) "${selected.size} selected" else "Pages ($pageCount)",
+                        if (selecting) stringResource(R.string.pdf_pages_selected_count, selected.size)
+                        else stringResource(R.string.pdf_pages_title_count, pageCount),
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.titleLarge,
                     )
                     if (selecting) {
-                        IconButton(onClick = ::endSelection) { Icon(Icons.Outlined.Close, "Cancel selection") }
+                        IconButton(onClick = ::endSelection) { Icon(Icons.Outlined.Close, stringResource(R.string.pdf_pages_cancel_selection)) }
                     } else {
-                        IconButton(onClick = { selecting = true }, enabled = !busy) { Icon(Icons.Outlined.Checklist, "Select pages") }
+                        IconButton(onClick = { selecting = true }, enabled = !busy) { Icon(Icons.Outlined.Checklist, stringResource(R.string.pdf_pages_select)) }
                         IconButton(onClick = { insert.launch(arrayOf("application/pdf")) }, enabled = !busy) {
-                            Icon(Icons.Outlined.NoteAdd, "Insert pages from another PDF")
+                            Icon(Icons.Outlined.NoteAdd, stringResource(R.string.pdf_pages_insert))
                         }
                         Box {
-                            IconButton(onClick = { moreMenu = true }, enabled = !busy) { Icon(Icons.Outlined.MoreVert, "More") }
+                            IconButton(onClick = { moreMenu = true }, enabled = !busy) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.pdf_more)) }
                             DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("Resize all pages") },
+                                    text = { Text(stringResource(R.string.pdf_pages_resize_all)) },
                                     leadingIcon = { Icon(Icons.Outlined.AspectRatio, null) },
                                     onClick = { moreMenu = false; resizing = session.pageSizes.indices.toList() },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Save all pages as images") },
+                                    text = { Text(stringResource(R.string.pdf_pages_save_all_images)) },
                                     leadingIcon = { Icon(Icons.Outlined.Image, null) },
                                     onClick = { moreMenu = false; savingImages = session.pageSizes.indices.toList() },
                                 )
                             }
                         }
-                        IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close") }
+                        IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, stringResource(R.string.pdf_close)) }
                     }
                 }
                 if (selecting) {
                     val sorted = selected.sorted()
                     val any = sorted.isNotEmpty() && !busy
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
-                        TextButton(onClick = { run("Rotated") { session.rotatePages(sorted, 1) } }, enabled = any) {
+                        TextButton(onClick = { run(context.getString(R.string.pdf_pages_rotated)) { session.rotatePages(sorted, 1) } }, enabled = any) {
                             Icon(Icons.Outlined.RotateRight, null)
-                            Text(" Rotate")
+                            Text(stringResource(R.string.pdf_pages_action_rotate))
                         }
                         TextButton(onClick = { moving = true }, enabled = any) {
                             Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null)
-                            Text(" Move")
+                            Text(stringResource(R.string.pdf_pages_action_move))
                         }
                         TextButton(onClick = { resizing = sorted }, enabled = any) {
                             Icon(Icons.Outlined.AspectRatio, null)
-                            Text(" Resize")
+                            Text(stringResource(R.string.pdf_pages_action_resize))
                         }
                         TextButton(onClick = { extracting = sorted; extract.launch("Pages.pdf") }, enabled = any) {
                             Icon(Icons.Outlined.FileCopy, null)
-                            Text(" Extract")
+                            Text(stringResource(R.string.pdf_pages_action_extract))
                         }
                         TextButton(onClick = { savingImages = sorted }, enabled = any) {
                             Icon(Icons.Outlined.Image, null)
-                            Text(" Save as images")
+                            Text(stringResource(R.string.pdf_pages_action_save_images))
                         }
                         TextButton(onClick = { confirmDelete = true }, enabled = any && sorted.size < pageCount) {
                             Icon(Icons.Outlined.Delete, null)
-                            Text(" Delete")
+                            Text(stringResource(R.string.pdf_pages_action_delete))
                         }
                     }
                     Text(
-                        "Tap pages to select them.",
+                        stringResource(R.string.pdf_pages_tap_to_select),
                         Modifier.padding(horizontal = 16.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -279,19 +284,23 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
         val n = selected.size
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text(if (n == 1) "Delete page ${selected.first() + 1}?" else "Delete $n pages?") },
+            title = {
+                Text(
+                    if (n == 1) stringResource(R.string.pdf_pages_delete_title_single, selected.first() + 1)
+                    else pluralStringResource(R.plurals.pdf_pages_delete_title_multiple, n, n),
+                )
+            },
             text = {
-                val what = if (n == 1) "It is" else "They are"
-                Text("$what removed from this document when you save it. Until then, Discard changes brings it all back.")
+                Text(pluralStringResource(R.plurals.pdf_pages_delete_message, n))
             },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     val pages = selected.sorted()
-                    run(if (pages.size == 1) "Page deleted" else "${pages.size} pages deleted") { session.deletePages(pages) }
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                    run(context.resources.getQuantityString(R.plurals.pdf_pages_deleted, pages.size, pages.size)) { session.deletePages(pages) }
+                }) { Text(stringResource(R.string.pdf_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.pdf_cancel)) } },
         )
     }
     if (moving) {
@@ -299,12 +308,12 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
         val position = target.toIntOrNull()?.takeIf { it in 1..pageCount }
         AlertDialog(
             onDismissRequest = { moving = false },
-            title = { Text("Move to position") },
+            title = { Text(stringResource(R.string.pdf_pages_move_title)) },
             text = {
                 OutlinedTextField(
                     value = target,
                     onValueChange = { target = it.filter(Char::isDigit).take(6) },
-                    label = { Text("Position (1 to $pageCount)") },
+                    label = { Text(stringResource(R.string.pdf_pages_move_position_label, pageCount)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
@@ -315,10 +324,10 @@ fun PagesSheet(session: PdfSession, current: Int, onPick: (Int) -> Unit, onDismi
                     val pages = selected.sorted()
                     // The position counts in the document after the move.
                     val dest = (position!! - 1).coerceAtMost(pageCount - pages.size)
-                    run("Moved") { session.movePages(pages, dest) }
-                }) { Text("Move") }
+                    run(context.getString(R.string.pdf_pages_moved)) { session.movePages(pages, dest) }
+                }) { Text(stringResource(R.string.pdf_pages_move)) }
             },
-            dismissButton = { TextButton(onClick = { moving = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { moving = false }) { Text(stringResource(R.string.pdf_cancel)) } },
         )
     }
 }
@@ -339,8 +348,15 @@ private fun Thumbnail(
         value = runCatching { session.renderPage(index, THUMB_WIDTH_PX) }.getOrNull()
     }
     val highlighted = checked || current
+    val pageLabel = stringResource(R.string.pdf_page_number, index + 1)
     Column(
-        Modifier.combinedClickable(role = Role.Button, onClickLabel = "Page ${index + 1}", onLongClickLabel = "Select", onClick = onClick, onLongClick = onLongClick),
+        Modifier.combinedClickable(
+            role = Role.Button,
+            onClickLabel = pageLabel,
+            onLongClickLabel = stringResource(R.string.pdf_select),
+            onClick = onClick,
+            onLongClick = onLongClick,
+        ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -350,10 +366,10 @@ private fun Thumbnail(
                 .background(Color.White)
                 .border(if (highlighted) 3.dp else 1.dp, if (highlighted) MaterialTheme.colorScheme.primary else Color.LightGray),
         ) {
-            bitmap?.let { Image(it.asImageBitmap(), "Page ${index + 1}", Modifier.fillMaxSize()) }
+            bitmap?.let { Image(it.asImageBitmap(), pageLabel, Modifier.fillMaxSize()) }
             if (checked) {
                 Icon(
-                    Icons.Outlined.CheckCircle, "Selected",
+                    Icons.Outlined.CheckCircle, stringResource(R.string.pdf_selected),
                     Modifier.align(Alignment.TopEnd).padding(4.dp).background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.extraLarge),
                     tint = MaterialTheme.colorScheme.primary,
                 )

@@ -2,6 +2,7 @@
 package dev.offlineoffice.app.ui.viewers.pdf
 
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -82,11 +83,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.session.PdfSession
 import dev.offlineoffice.app.ui.LocalFullScreen
 import dev.offlineoffice.app.ui.openExternalLink
@@ -111,7 +115,7 @@ fun PdfViewer(session: PdfSession) {
     val listState = rememberLazyListState(session.initialPage, session.initialOffset)
     val hScroll = rememberScrollState()
     val onMessage: (String) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
-    val state = remember(session) { PdfViewerState(session, listState, hScroll, scope, onMessage) }
+    val state = remember(session) { PdfViewerState(session, listState, hScroll, scope, context, onMessage) }
     // Saving takes in what is still being typed or drawn, and leaving the viewer keeps it.
     DisposableEffect(state) {
         val finish = state::finishOpenEdits
@@ -161,7 +165,7 @@ fun PdfViewer(session: PdfSession) {
             )
         }
         if (session.formType == FormType.XFA_FULL) {
-            Notice("This form uses XFA, which is not supported. Only its static content is shown and it cannot be filled.")
+            Notice(stringResource(R.string.pdf_xfa_unsupported))
         }
         if (state.searchOpen) SearchBar(state)
 
@@ -200,12 +204,12 @@ fun PdfViewer(session: PdfSession) {
             // Floats over the pages so the layout (and the tap target) does not shift when it goes.
             state.tool?.let { tool ->
                 Box(Modifier.align(Alignment.TopCenter).padding(8.dp)) {
-                    Notice(tool.hint, action = "Cancel") { state.tool = null }
+                    Notice(stringResource(tool.hint), action = stringResource(R.string.pdf_cancel)) { state.tool = null }
                 }
             }
             state.eyedropper?.let { dropper ->
                 Box(Modifier.align(Alignment.TopCenter).padding(8.dp)) {
-                    Notice(Eyedropper.HINT, action = "Cancel") { state.eyedropper = null }
+                    Notice(stringResource(Eyedropper.HINT), action = stringResource(R.string.pdf_cancel)) { state.eyedropper = null }
                 }
                 EyedropperLoupe(dropper)
             }
@@ -214,8 +218,12 @@ fun PdfViewer(session: PdfSession) {
             }
             state.selectedHighlight?.let { annotation ->
                 Box(Modifier.align(Alignment.TopCenter).padding(8.dp)) {
-                    val label = if (annotation.type == AnnotType.NOTE) "Note: ${state.selectedNoteText.orEmpty()}" else annotation.type.label
-                    Notice(label, action = "Remove", onAction = state::removeSelectedHighlight)
+                    val label = if (annotation.type == AnnotType.NOTE) {
+                        stringResource(R.string.pdf_annot_note_preview, state.selectedNoteText.orEmpty())
+                    } else {
+                        stringResource(annotation.type.labelRes())
+                    }
+                    Notice(label, action = stringResource(R.string.pdf_remove), onAction = state::removeSelectedHighlight)
                 }
             }
             state.drawTool?.let { tool ->
@@ -289,18 +297,18 @@ private fun PdfToolbar(state: PdfViewerState, onThumbnails: () -> Unit, onSign: 
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onThumbnails) { Icon(Icons.Outlined.GridView, "Pages") }
+            IconButton(onClick = onThumbnails) { Icon(Icons.Outlined.GridView, stringResource(R.string.pdf_toolbar_pages)) }
             IconButton(onClick = { state.searchOpen = !state.searchOpen; if (!state.searchOpen) state.closeSearch() }) {
-                Icon(Icons.Outlined.Search, "Search")
+                Icon(Icons.Outlined.Search, stringResource(R.string.pdf_toolbar_search))
             }
             IconButton(onClick = { state.zoomBy(1 / 1.25f) }, enabled = state.zoom > state.minZoom * 1.001f) {
-                Icon(Icons.Outlined.ZoomOut, "Zoom out")
+                Icon(Icons.Outlined.ZoomOut, stringResource(R.string.pdf_toolbar_zoom_out))
             }
             Box {
                 TextButton(onClick = { zoomMenu = true }) { Text("${state.percent}%", style = MaterialTheme.typography.labelLarge) }
                 DropdownMenu(expanded = zoomMenu, onDismissRequest = { zoomMenu = false }) {
-                    DropdownMenuItem(text = { Text("Fit width") }, onClick = { zoomMenu = false; state.zoomTo(1f) })
-                    DropdownMenuItem(text = { Text("Fit page") }, onClick = { zoomMenu = false; state.zoomTo(state.fitPageZoom) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.pdf_zoom_fit_width)) }, onClick = { zoomMenu = false; state.zoomTo(1f) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.pdf_zoom_fit_page)) }, onClick = { zoomMenu = false; state.zoomTo(state.fitPageZoom) })
                     PdfViewerState.ZOOM_PRESETS.forEach { percent ->
                         val zoom = state.zoomForPercent(percent)
                         if (zoom in state.minZoom..state.maxZoom) {
@@ -310,44 +318,44 @@ private fun PdfToolbar(state: PdfViewerState, onThumbnails: () -> Unit, onSign: 
                 }
             }
             IconButton(onClick = { state.zoomBy(1.25f) }, enabled = state.zoom < state.maxZoom * 0.999f) {
-                Icon(Icons.Outlined.ZoomIn, "Zoom in")
+                Icon(Icons.Outlined.ZoomIn, stringResource(R.string.pdf_toolbar_zoom_in))
             }
             val canUndo by state.session.canUndo.collectAsState()
             IconButton(onClick = state::undo, enabled = canUndo) {
-                Icon(Icons.AutoMirrored.Outlined.Undo, "Undo")
+                Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.pdf_toolbar_undo))
             }
             Spacer(Modifier.width(8.dp))
             Box {
                 TextButton(onClick = { state.commitEdit(); annotateMenu = true }) {
                     Icon(Icons.Outlined.Brush, null, Modifier.size(20.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Annotate")
+                    Text(stringResource(R.string.pdf_toolbar_annotate))
                 }
                 DropdownMenu(expanded = annotateMenu, onDismissRequest = { annotateMenu = false }) {
                     DropdownMenuItem(
-                        text = { Text("Draw") },
+                        text = { Text(stringResource(R.string.pdf_annot_draw)) },
                         leadingIcon = { Icon(Icons.Outlined.Gesture, null) },
                         onClick = { annotateMenu = false; state.startDrawing(DrawTool.INK) },
                     )
                     DropdownMenuItem(
-                        text = { Text("Rectangle") },
+                        text = { Text(stringResource(R.string.pdf_annot_rectangle)) },
                         leadingIcon = { Icon(Icons.Outlined.CropSquare, null) },
                         onClick = { annotateMenu = false; state.startDrawing(DrawTool.RECT) },
                     )
                     DropdownMenuItem(
-                        text = { Text("Ellipse") },
+                        text = { Text(stringResource(R.string.pdf_annot_ellipse)) },
                         leadingIcon = { Icon(Icons.Outlined.Circle, null) },
                         onClick = { annotateMenu = false; state.startDrawing(DrawTool.ELLIPSE) },
                     )
                     DropdownMenuItem(
-                        text = { Text("Note") },
+                        text = { Text(stringResource(R.string.pdf_annot_note)) },
                         leadingIcon = { Icon(Icons.Outlined.StickyNote2, null) },
                         onClick = { annotateMenu = false; state.finishDrawing(); state.tool = PlaceTool.NOTE },
                     )
                     DropdownMenuItem(
-                        text = { Text("Highlight or underline text") },
+                        text = { Text(stringResource(R.string.pdf_annot_highlight_or_underline)) },
                         leadingIcon = { Icon(Icons.Outlined.BorderColor, null) },
-                        onClick = { annotateMenu = false; state.showMessage("Long-press a word and drag to select text, then choose a highlight colour, underline or strike-out.") },
+                        onClick = { annotateMenu = false; state.showMessage(R.string.pdf_annot_highlight_hint) },
                     )
                 }
             }
@@ -355,18 +363,18 @@ private fun PdfToolbar(state: PdfViewerState, onThumbnails: () -> Unit, onSign: 
                 TextButton(onClick = { state.commitEdit(); state.finishDrawing(); fillMenu = true }) {
                     Icon(Icons.Outlined.EditNote, null, Modifier.size(20.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Fill")
+                    Text(stringResource(R.string.pdf_toolbar_fill))
                 }
                 DropdownMenu(expanded = fillMenu, onDismissRequest = { fillMenu = false }) {
-                    DropdownMenuItem(text = { Text("Add text") }, onClick = { fillMenu = false; state.tool = PlaceTool.TEXT })
-                    DropdownMenuItem(text = { Text("Add check mark  ✓") }, onClick = { fillMenu = false; state.tool = PlaceTool.CHECK })
-                    DropdownMenuItem(text = { Text("Add cross mark  ✗") }, onClick = { fillMenu = false; state.tool = PlaceTool.CROSS })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.pdf_fill_add_text)) }, onClick = { fillMenu = false; state.tool = PlaceTool.TEXT })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.pdf_fill_add_check_mark)) }, onClick = { fillMenu = false; state.tool = PlaceTool.CHECK })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.pdf_fill_add_cross_mark)) }, onClick = { fillMenu = false; state.tool = PlaceTool.CROSS })
                 }
             }
             TextButton(onClick = onSign) {
                 Icon(Icons.Outlined.Draw, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Sign")
+                Text(stringResource(R.string.pdf_toolbar_sign))
             }
         }
     }
@@ -378,34 +386,35 @@ private fun SearchBar(state: PdfViewerState) {
     LaunchedEffect(Unit) { focus.requestFocus() }
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = state::closeSearch) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Close search") }
+            IconButton(onClick = state::closeSearch) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.pdf_search_close)) }
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = { state.searchQuery = it },
                 modifier = Modifier.weight(1f).focusRequester(focus),
-                placeholder = { Text("Find in document") },
+                placeholder = { Text(stringResource(R.string.pdf_search_placeholder)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { state.runSearch() }),
                 trailingIcon = {
                     if (state.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { state.searchQuery = "" }) { Icon(Icons.Outlined.Close, "Clear") }
+                        IconButton(onClick = { state.searchQuery = "" }) { Icon(Icons.Outlined.Close, stringResource(R.string.pdf_clear)) }
                     }
                 },
             )
             val total = state.searchMatches.size
             Text(
                 when {
-                    total == 0 && state.searching -> "Searching…"
+                    total == 0 && state.searching -> stringResource(R.string.pdf_search_searching)
                     total == 0 -> ""
-                    else -> "${state.searchIndex + 1} of $total" + if (state.searching) "+" else ""
+                    state.searching -> stringResource(R.string.pdf_search_matches_progress, state.searchIndex + 1, total)
+                    else -> stringResource(R.string.pdf_search_matches, state.searchIndex + 1, total)
                 },
                 Modifier.padding(horizontal = 8.dp),
                 style = MaterialTheme.typography.labelLarge,
             )
-            IconButton(onClick = { state.stepMatch(-1) }, enabled = total > 0) { Icon(Icons.Outlined.KeyboardArrowUp, "Previous match") }
-            IconButton(onClick = { state.stepMatch(1) }, enabled = total > 0) { Icon(Icons.Outlined.KeyboardArrowDown, "Next match") }
-            TextButton(onClick = state::runSearch) { Text("Find") }
+            IconButton(onClick = { state.stepMatch(-1) }, enabled = total > 0) { Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.pdf_search_previous)) }
+            IconButton(onClick = { state.stepMatch(1) }, enabled = total > 0) { Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.pdf_search_next)) }
+            TextButton(onClick = state::runSearch) { Text(stringResource(R.string.pdf_search_find)) }
         }
     }
 }
@@ -419,24 +428,24 @@ private fun SelectionBar(state: PdfViewerState, selection: PdfTextSelection) {
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer, shadowElevation = 4.dp) {
         // Scrolls sideways when the colours and actions do not fit a phone in portrait.
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (words == 1) "1 word" else "$words words", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelLarge)
-            TextButton(onClick = { clipboard.setText(AnnotatedString(selection.text.trim())); state.clearSelection() }) { Text("Copy") }
+            Text(pluralStringResource(R.plurals.pdf_selection_word_count, words, words), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelLarge)
+            TextButton(onClick = { clipboard.setText(AnnotatedString(selection.text.trim())); state.clearSelection() }) { Text(stringResource(R.string.pdf_copy)) }
             PdfViewerState.HIGHLIGHT_COLORS.forEachIndexed { i, argb ->
                 Box(
                     Modifier
                         .minimumInteractiveComponentSize()
                         .size(28.dp)
                         .background(Color(argb), CircleShape)
-                        .clickable(onClickLabel = "Highlight in ${HIGHLIGHT_NAMES[i]}", role = Role.Button) { state.highlightSelection(argb) },
+                        .clickable(onClickLabel = stringResource(HIGHLIGHT_LABELS[i]), role = Role.Button) { state.highlightSelection(argb) },
                 )
             }
             IconButton(onClick = { state.highlightSelection(UNDERLINE_COLOR, AnnotType.UNDERLINE) }) {
-                Icon(Icons.Outlined.FormatUnderlined, "Underline")
+                Icon(Icons.Outlined.FormatUnderlined, stringResource(R.string.pdf_annot_underline))
             }
             IconButton(onClick = { state.highlightSelection(STRIKE_COLOR, AnnotType.STRIKEOUT) }) {
-                Icon(Icons.Outlined.FormatStrikethrough, "Strike out")
+                Icon(Icons.Outlined.FormatStrikethrough, stringResource(R.string.pdf_selection_strike_out))
             }
-            IconButton(onClick = state::clearSelection) { Icon(Icons.Outlined.Close, "Clear selection") }
+            IconButton(onClick = state::clearSelection) { Icon(Icons.Outlined.Close, stringResource(R.string.pdf_selection_clear)) }
         }
     }
 }
@@ -448,7 +457,7 @@ private const val STRIKE_COLOR = 0xFFE53935.toInt()
 @Composable
 private fun DrawBar(state: PdfViewerState, tool: DrawTool) {
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer, shadowElevation = 4.dp) {
-        PenBar(tool.hint, state::finishDrawing)
+        PenBar(stringResource(tool.hint), state::finishDrawing)
     }
 }
 
@@ -460,18 +469,18 @@ private fun NoteDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add a note") },
+        title = { Text(stringResource(R.string.pdf_note_dialog_title)) },
         text = {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
                 modifier = Modifier.focusRequester(focus),
-                placeholder = { Text("Note") },
+                placeholder = { Text(stringResource(R.string.pdf_annot_note)) },
                 minLines = 3,
             )
         },
-        confirmButton = { TextButton(onClick = { onAdd(text) }, enabled = text.isNotBlank()) { Text("Add") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onAdd(text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.pdf_add)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.pdf_cancel)) } },
     )
 }
 
@@ -488,27 +497,44 @@ private fun LinkDialog(uri: String, onDismiss: () -> Unit) {
     val shown = if (mail) uri.substring(7).substringBefore('?') else uri
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (mail) "Write an e-mail?" else "Open link?") },
+        title = { Text(stringResource(if (mail) R.string.pdf_link_email_title else R.string.pdf_link_web_title)) },
         text = { Text(shown, style = MaterialTheme.typography.bodyMedium) },
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
                 openExternalLink(context, uri)
-            }) { Text(if (mail) "Write" else "Open") }
+            }) { Text(stringResource(if (mail) R.string.pdf_link_write else R.string.pdf_open)) }
         },
         dismissButton = {
             Row {
                 TextButton(onClick = {
                     clipboard.setText(AnnotatedString(shown))
                     onDismiss()
-                }) { Text("Copy") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                }) { Text(stringResource(R.string.pdf_copy)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.pdf_cancel)) }
             }
         },
     )
 }
 
-private val HIGHLIGHT_NAMES = listOf("yellow", "green", "blue", "pink")
+@StringRes
+private fun AnnotType.labelRes(): Int = when (this) {
+    AnnotType.HIGHLIGHT -> R.string.pdf_annot_highlight
+    AnnotType.UNDERLINE -> R.string.pdf_annot_underline
+    AnnotType.SQUIGGLY -> R.string.pdf_annot_squiggly
+    AnnotType.STRIKEOUT -> R.string.pdf_annot_strikeout
+    AnnotType.INK -> R.string.pdf_annot_drawing
+    AnnotType.SQUARE -> R.string.pdf_annot_rectangle
+    AnnotType.CIRCLE -> R.string.pdf_annot_ellipse
+    AnnotType.NOTE -> R.string.pdf_annot_note
+}
+
+private val HIGHLIGHT_LABELS = listOf(
+    R.string.pdf_highlight_yellow,
+    R.string.pdf_highlight_green,
+    R.string.pdf_highlight_blue,
+    R.string.pdf_highlight_pink,
+)
 
 @Composable
 private fun Notice(text: String, action: String? = null, onAction: () -> Unit = {}) {

@@ -29,10 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.offlineoffice.app.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
@@ -112,10 +114,11 @@ fun PdfScrollThumb(state: PdfViewerState, listState: LazyListState, trackHeightP
                         )
                     }
                 }
+                val scrollHandleDesc = stringResource(R.string.pdf_scroll_handle_description)
                 Box(
                     Modifier
                         .size(width = 32.dp, height = 48.dp)
-                        .semantics { contentDescription = "Scroll handle: drag to move through the pages" }
+                        .semantics { contentDescription = scrollHandleDesc }
                         .pointerInput(travel, tops) {
                             var start = 0f
                             var moved = 0f

@@ -3,6 +3,8 @@ package dev.offlineoffice.app.ui.viewers.pdf
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
+import dev.offlineoffice.app.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,7 +56,22 @@ object PenStore {
     private val _selected = MutableStateFlow(0)
     val selected: StateFlow<Int> = _selected.asStateFlow()
 
-    fun colorName(argb: Int): String = COLORS.firstOrNull { it.first == argb }?.second ?: "custom colour"
+    @StringRes
+    fun colorNameRes(argb: Int): Int = when (argb) {
+        0xFFE53935.toInt() -> R.string.pdf_color_red
+        0xFFFB8C00.toInt() -> R.string.pdf_color_orange
+        0xFFFDD835.toInt() -> R.string.pdf_color_yellow
+        0xFF43A047.toInt() -> R.string.pdf_color_green
+        0xFF00897B.toInt() -> R.string.pdf_color_teal
+        0xFF1E88E5.toInt() -> R.string.pdf_color_blue
+        0xFF3949AB.toInt() -> R.string.pdf_color_indigo
+        0xFF8E24AA.toInt() -> R.string.pdf_color_purple
+        0xFFD81B60.toInt() -> R.string.pdf_color_pink
+        0xFF6D4C41.toInt() -> R.string.pdf_color_brown
+        0xFF757575.toInt() -> R.string.pdf_color_grey
+        0xFF000000.toInt() -> R.string.pdf_color_black
+        else -> R.string.pdf_color_custom
+    }
 
     /** Reads the saved pens, once per process. */
     fun load(context: Context) {

@@ -22,8 +22,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import dev.offlineoffice.app.R
 
 /** Asks for the paper size and orientation that [count] pages should get ([all] of them or a selection). */
 @Composable
@@ -35,27 +38,27 @@ fun ResizePagesDialog(count: Int, all: Boolean, onResize: (PaperSize, PaperOrien
         title = {
             Text(
                 when {
-                    count == 1 -> "Resize page"
-                    all -> "Resize all $count pages"
-                    else -> "Resize $count pages"
+                    count == 1 -> stringResource(R.string.pdf_resize_title_single)
+                    all -> pluralStringResource(R.plurals.pdf_resize_title_all, count, count)
+                    else -> pluralStringResource(R.plurals.pdf_resize_title_selected, count, count)
                 },
             )
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("The content is scaled to fit the new size, keeps its proportions and is centred.")
-                Heading("Paper size")
+                Text(stringResource(R.string.pdf_resize_description))
+                Heading(stringResource(R.string.pdf_resize_paper_size))
                 Column(Modifier.selectableGroup()) {
-                    PaperSize.entries.forEach { Choice(it.label, it.detail, it == paper) { paper = it } }
+                    PaperSize.entries.forEach { Choice(stringResource(it.label), stringResource(it.detail), it == paper) { paper = it } }
                 }
-                Heading("Orientation")
+                Heading(stringResource(R.string.pdf_resize_orientation))
                 Column(Modifier.selectableGroup()) {
-                    PaperOrientation.entries.forEach { Choice(it.label, null, it == orientation) { orientation = it } }
+                    PaperOrientation.entries.forEach { Choice(stringResource(it.label), null, it == orientation) { orientation = it } }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onResize(paper, orientation) }) { Text("Resize") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onResize(paper, orientation) }) { Text(stringResource(R.string.pdf_resize)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.pdf_cancel)) } },
     )
 }
 

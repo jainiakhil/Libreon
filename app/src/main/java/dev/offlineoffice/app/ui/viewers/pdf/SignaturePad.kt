@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.offlineoffice.app.R
 
 private val InkBlack = Color(0xFF111111)
 private val InkBlue = Color(0xFF1A3FB0)
@@ -67,15 +69,19 @@ fun SignaturePadDialog(initials: Boolean, onDismiss: () -> Unit, onDone: (Signat
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(shape = MaterialTheme.shapes.large, modifier = Modifier.padding(16.dp).widthIn(max = 720.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text(if (initials) "Draw your initials" else "Draw your signature", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    stringResource(if (initials) R.string.pdf_signature_draw_initials else R.string.pdf_signature_draw_signature),
+                    style = MaterialTheme.typography.titleLarge,
+                )
                 Spacer(Modifier.size(12.dp))
+                val padDesc = stringResource(if (initials) R.string.pdf_signature_initials_pad else R.string.pdf_signature_pad)
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(if (initials) 2f else 3f)
                         .background(Color.White, MaterialTheme.shapes.medium)
                         .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
-                        .semantics { contentDescription = if (initials) "Initials pad" else "Signature pad" }
+                        .semantics { contentDescription = padDesc }
                         .onSizeChanged { padSize = it }
                         .pointerInput(Unit) {
                             awaitEachGesture {
@@ -117,22 +123,22 @@ fun SignaturePadDialog(initials: Boolean, onDismiss: () -> Unit, onDone: (Signat
                         }
                     }
                     if (strokes.isEmpty() && current == null) {
-                        Text("Sign here", Modifier.align(Alignment.Center), color = Color.LightGray, style = MaterialTheme.typography.headlineSmall)
+                        Text(stringResource(R.string.pdf_signature_sign_here), Modifier.align(Alignment.Center), color = Color.LightGray, style = MaterialTheme.typography.headlineSmall)
                     }
                 }
                 Spacer(Modifier.size(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ColorDot(InkBlack, "Black", selected = color == InkBlack) { color = InkBlack }
-                    ColorDot(InkBlue, "Blue", selected = color == InkBlue) { color = InkBlue }
+                    ColorDot(InkBlack, stringResource(R.string.pdf_signature_color_black), selected = color == InkBlack) { color = InkBlack }
+                    ColorDot(InkBlue, stringResource(R.string.pdf_signature_color_blue), selected = color == InkBlue) { color = InkBlue }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { strokes.clear() }) { Text("Clear") }
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    TextButton(onClick = { strokes.clear() }) { Text(stringResource(R.string.pdf_clear)) }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.pdf_cancel)) }
                     TextButton(
                         enabled = strokes.isNotEmpty(),
                         onClick = {
                             onDone(SignatureInk(padSize.width.toFloat(), padSize.height.toFloat(), color.toArgb(), strokes.toList()))
                         },
-                    ) { Text("Done") }
+                    ) { Text(stringResource(R.string.pdf_done)) }
                 }
             }
         }
@@ -141,6 +147,7 @@ fun SignaturePadDialog(initials: Boolean, onDismiss: () -> Unit, onDone: (Signat
 
 @Composable
 private fun ColorDot(color: Color, label: String, selected: Boolean, onClick: () -> Unit) {
+    val selectedDesc = stringResource(if (selected) R.string.pdf_selected else R.string.pdf_not_selected)
     Box(
         Modifier
             .minimumInteractiveComponentSize()
@@ -149,7 +156,7 @@ private fun ColorDot(color: Color, label: String, selected: Boolean, onClick: ()
             .padding(5.dp)
             .background(color, CircleShape)
             .semantics {
-                stateDescription = if (selected) "Selected" else "Not selected"
+                stateDescription = selectedDesc
             }
             .clickable(role = Role.RadioButton, onClickLabel = label, onClick = onClick),
     )

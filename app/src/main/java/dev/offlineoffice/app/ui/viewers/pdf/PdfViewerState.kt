@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.offlineoffice.app.ui.viewers.pdf
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
@@ -15,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
+import dev.offlineoffice.app.R
 import dev.offlineoffice.app.session.MarkGeometry
 import dev.offlineoffice.app.session.PdfMark
 import dev.offlineoffice.app.session.PdfSession
@@ -30,18 +33,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Flat-form tools that place a mark with the next tap on a page. */
-enum class PlaceTool(val hint: String) {
-    TEXT("Tap the page where the text should go"),
-    CHECK("Tap the page to place a check mark"),
-    CROSS("Tap the page to place a cross mark"),
-    NOTE("Tap the page where the note should go"),
+enum class PlaceTool(@StringRes val hint: Int) {
+    TEXT(R.string.pdf_place_text_hint),
+    CHECK(R.string.pdf_place_check_hint),
+    CROSS(R.string.pdf_place_cross_hint),
+    NOTE(R.string.pdf_place_note_hint),
 }
 
 /** Annotation tools that draw with a finger on a page. */
-enum class DrawTool(val hint: String) {
-    INK("Draw with your finger. Pinch to zoom."),
-    RECT("Drag to draw a rectangle"),
-    ELLIPSE("Drag to draw an ellipse"),
+enum class DrawTool(@StringRes val hint: Int) {
+    INK(R.string.pdf_draw_ink_hint),
+    RECT(R.string.pdf_draw_rect_hint),
+    ELLIPSE(R.string.pdf_draw_ellipse_hint),
 }
 
 /** Strokes being drawn on one page, committed together as one drawing. */
@@ -79,6 +82,7 @@ class PdfViewerState(
     val listState: LazyListState,
     val hScroll: ScrollState,
     private val scope: CoroutineScope,
+    private val context: Context,
     private val onMessage: (String) -> Unit,
 ) {
     var zoom by mutableFloatStateOf(session.initialZoom)
@@ -203,7 +207,7 @@ class PdfViewerState(
 
     fun endPinch() = zoomBy(gestureScale, gestureFocal)
 
-    fun showMessage(text: String) = onMessage(text)
+    fun showMessage(@StringRes resId: Int) = onMessage(context.getString(resId))
 
     fun jumpTo(page: Int, topPts: Float = 0f, leftPts: Float? = null) {
         scope.launch {
@@ -271,7 +275,7 @@ class PdfViewerState(
         if (edit.committed) return
         edit.committed = true
         if (edit.text != edit.field.value) {
-            session.launchEdit { if (!session.setText(edit.field, edit.text)) onMessage("Could not fill ${edit.field.name}") }
+            session.launchEdit { if (!session.setText(edit.field, edit.text)) onMessage(context.getString(R.string.pdf_error_fill_field, edit.field.name)) }
         }
     }
 
@@ -292,7 +296,7 @@ class PdfViewerState(
         choosing = null
         scope.launch {
             val selected = if (field.multiSelect) !field.options[option].selected else true
-            if (!session.selectOption(field, option, selected)) onMessage("Could not set ${field.name}")
+            if (!session.selectOption(field, option, selected)) onMessage(context.getString(R.string.pdf_error_set_field, field.name))
         }
     }
 
@@ -379,7 +383,7 @@ class PdfViewerState(
             session.removeMark(mark.id)
             return
         }
-        session.launchEdit { if (!session.commit(mark)) onMessage("Could not add that to the page") }
+        session.launchEdit { if (!session.commit(mark)) onMessage(context.getString(R.string.pdf_error_commit_mark)) }
     }
 
     /**
@@ -394,7 +398,7 @@ class PdfViewerState(
         selectedMark = null
         scope.launch {
             val undone = session.undo()
-            if (undone == null) onMessage("Could not undo")
+            if (undone == null) onMessage(context.getString(R.string.pdf_error_undo))
             else selectedMark = undone.restoredMark?.id
         }
     }
@@ -426,7 +430,7 @@ class PdfViewerState(
         selectJob = scope.launch {
             val at = session.charIndexAt(page, x, y, SELECT_TOLERANCE_PT)
             if (at < 0) {
-                onMessage("No selectable text here")
+                onMessage(context.getString(R.string.pdf_error_no_selectable_text))
                 return@launch
             }
             val word = PdfText.wordAround(session.pageText(page), at)
@@ -466,7 +470,7 @@ class PdfViewerState(
     fun highlightSelection(argb: Int, type: AnnotType = AnnotType.HIGHLIGHT) {
         val s = selection ?: return
         clearSelection()
-        scope.launch { if (!session.highlight(s.page, s.start, s.end, argb, type)) onMessage("Could not mark that text") }
+        scope.launch { if (!session.highlight(s.page, s.start, s.end, argb, type)) onMessage(context.getString(R.string.pdf_error_mark_text)) }
     }
 
     /** Selects an annotation (or clears the selection with null); a note's text is read for display. */
@@ -484,7 +488,7 @@ class PdfViewerState(
     fun removeSelectedHighlight() {
         val h = selectedHighlight ?: return
         selectAnnotation(null)
-        scope.launch { if (!session.removeHighlight(h)) onMessage("Could not remove that") }
+        scope.launch { if (!session.removeHighlight(h)) onMessage(context.getString(R.string.pdf_error_remove_annotation)) }
     }
 
     // --- drawing, shapes and notes ---
@@ -540,7 +544,7 @@ class PdfViewerState(
                 val r = s.rect
                 if (r.width < 4 || r.height < 4) return
                 val ellipse = drawTool == DrawTool.ELLIPSE
-                session.launchEdit { if (!session.addShape(s.page, r, ellipse, inkColor, inkWidth)) onMessage("Could not add the shape") }
+                session.launchEdit { if (!session.addShape(s.page, r, ellipse, inkColor, inkWidth)) onMessage(context.getString(R.string.pdf_error_add_shape)) }
             }
             null -> Unit
         }
@@ -551,7 +555,7 @@ class PdfViewerState(
         ink = null
         val strokes = draft.strokes.toList()
         if (strokes.isEmpty()) return
-        session.launchEdit { if (!session.addInk(draft.page, strokes, inkColor, inkWidth)) onMessage("Could not add the drawing") }
+        session.launchEdit { if (!session.addInk(draft.page, strokes, inkColor, inkWidth)) onMessage(context.getString(R.string.pdf_error_add_drawing)) }
     }
 
     /** Adds the note being placed, with [text]. */
@@ -559,7 +563,7 @@ class PdfViewerState(
         val draft = noteDraft ?: return
         noteDraft = null
         if (text.isBlank()) return
-        session.launchEdit { if (!session.addNote(draft.page, draft.x, draft.y, text.trim(), NOTE_COLOR)) onMessage("Could not add the note") }
+        session.launchEdit { if (!session.addNote(draft.page, draft.x, draft.y, text.trim(), NOTE_COLOR)) onMessage(context.getString(R.string.pdf_error_add_note)) }
     }
 
     // --- search ---
@@ -580,7 +584,7 @@ class PdfViewerState(
                         showMatch()
                     }
                 }
-                if (searchMatches.isEmpty()) onMessage("No matches for \"$query\"")
+                if (searchMatches.isEmpty()) onMessage(context.getString(R.string.pdf_search_no_matches, query))
             } finally {
                 searching = false
             }

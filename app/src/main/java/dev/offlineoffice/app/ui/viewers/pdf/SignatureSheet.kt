@@ -49,9 +49,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import dev.offlineoffice.app.R
 import kotlinx.coroutines.launch
 
 /**
@@ -70,31 +72,31 @@ fun SignatureSheet(onDismiss: () -> Unit, onPick: (Bitmap, initials: Boolean) ->
 
     fun pick(signature: SavedSignature) = scope.launch {
         val bitmap = store.loadBitmap(signature)
-        if (bitmap != null) onPick(bitmap, signature.initials) else onMessage("Could not load the signature")
+        if (bitmap != null) onPick(bitmap, signature.initials) else onMessage(context.getString(R.string.pdf_signature_load_failed))
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             runCatching { store.importImage(context, uri, initials) }
                 .onSuccess { pick(it) }
-                .onFailure { onMessage("Could not import the image") }
+                .onFailure { onMessage(context.getString(R.string.pdf_signature_import_failed)) }
         }
     }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = MaterialTheme.shapes.large, modifier = Modifier.widthIn(max = 560.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text("Signatures", style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.pdf_signatures_title), style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !initials, onClick = { initials = false }, label = { Text("Signature") })
-                    FilterChip(selected = initials, onClick = { initials = true }, label = { Text("Initials") })
+                    FilterChip(selected = !initials, onClick = { initials = false }, label = { Text(stringResource(R.string.pdf_signature)) })
+                    FilterChip(selected = initials, onClick = { initials = true }, label = { Text(stringResource(R.string.pdf_initials)) })
                 }
                 Spacer(Modifier.height(8.dp))
                 val shown = saved.filter { it.initials == initials }
                 if (shown.isEmpty()) {
                     Text(
-                        if (initials) "No saved initials yet." else "No saved signatures yet.",
+                        stringResource(if (initials) R.string.pdf_signatures_empty_initials else R.string.pdf_signatures_empty),
                         Modifier.padding(vertical = 16.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -116,20 +118,20 @@ fun SignatureSheet(onDismiss: () -> Unit, onPick: (Bitmap, initials: Boolean) ->
                     OutlinedButton(onClick = { drawing = true }) {
                         Icon(Icons.Outlined.Draw, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Draw new")
+                        Text(stringResource(R.string.pdf_signatures_draw_new))
                     }
                     OutlinedButton(onClick = {
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }) {
                         Icon(Icons.Outlined.Image, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Import image")
+                        Text(stringResource(R.string.pdf_signatures_import_image))
                     }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text("Close") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.pdf_close)) }
                 }
                 Text(
-                    "Signatures are stored only on this device.",
+                    stringResource(R.string.pdf_signatures_local_notice),
                     Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -147,7 +149,7 @@ fun SignatureSheet(onDismiss: () -> Unit, onPick: (Bitmap, initials: Boolean) ->
                 scope.launch {
                     runCatching { store.saveInk(ink, initials) }
                         .onSuccess { pick(it) }
-                        .onFailure { onMessage("Could not save the signature") }
+                        .onFailure { onMessage(context.getString(R.string.pdf_signature_save_failed)) }
                 }
             },
         )
@@ -158,14 +160,14 @@ fun SignatureSheet(onDismiss: () -> Unit, onPick: (Bitmap, initials: Boolean) ->
 private fun SavedRow(signature: SavedSignature, store: SignatureStore, onPick: () -> Unit, onDelete: () -> Unit) {
     val bitmap by produceState<Bitmap?>(null, signature.id) { value = store.loadBitmap(signature) }
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Select signature", onClick = onPick).padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = stringResource(R.string.pdf_signature_select), onClick = onPick).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f).height(64.dp).background(Color.White, MaterialTheme.shapes.small).padding(4.dp)) {
             bitmap?.let {
-                Image(it.asImageBitmap(), "Saved signature", Modifier.fillMaxWidth().height(56.dp), contentScale = ContentScale.Fit)
+                Image(it.asImageBitmap(), stringResource(R.string.pdf_signature_saved), Modifier.fillMaxWidth().height(56.dp), contentScale = ContentScale.Fit)
             }
         }
-        IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, "Delete") }
+        IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, stringResource(R.string.pdf_delete)) }
     }
 }

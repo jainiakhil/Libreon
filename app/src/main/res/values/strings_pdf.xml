@@ -1,0 +1,321 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared labels and accessibility states -->
+    <string name="pdf_cancel">Cancel</string>
+    <string name="pdf_close">Close</string>
+    <string name="pdf_done">Done</string>
+    <string name="pdf_delete">Delete</string>
+    <string name="pdf_clear">Clear</string>
+    <string name="pdf_copy">Copy</string>
+    <!-- Button to open a password-protected PDF or an external link -->
+    <string name="pdf_open">Open</string>
+    <string name="pdf_add">Add</string>
+    <string name="pdf_remove">Remove</string>
+    <string name="pdf_more">More</string>
+    <string name="pdf_select">Select</string>
+    <string name="pdf_selected">Selected</string>
+    <string name="pdf_not_selected">Not selected</string>
+    <string name="pdf_checked">Checked</string>
+    <string name="pdf_not_checked">Not checked</string>
+    <string name="pdf_signature">Signature</string>
+    <!-- %1$d: 1-based page number -->
+    <string name="pdf_page_number">Page %1$d</string>
+
+    <!-- PDF viewer toolbar, search, selection, and notices -->
+    <string name="pdf_xfa_unsupported">This form uses XFA, which is not supported. Only its static content is shown and it cannot be filled.</string>
+    <string name="pdf_toolbar_pages">Pages</string>
+    <string name="pdf_toolbar_search">Search</string>
+    <string name="pdf_toolbar_zoom_out">Zoom out</string>
+    <string name="pdf_zoom_fit_width">Fit width</string>
+    <string name="pdf_zoom_fit_page">Fit page</string>
+    <string name="pdf_toolbar_zoom_in">Zoom in</string>
+    <string name="pdf_toolbar_undo">Undo</string>
+    <string name="pdf_toolbar_annotate">Annotate</string>
+    <!-- Action to draw freehand on a PDF page -->
+    <string name="pdf_annot_draw">Draw</string>
+    <string name="pdf_annot_highlight">Highlight</string>
+    <string name="pdf_annot_underline">Underline</string>
+    <string name="pdf_annot_squiggly">Squiggly underline</string>
+    <string name="pdf_annot_strikeout">Strike-out</string>
+    <string name="pdf_annot_drawing">Drawing</string>
+    <string name="pdf_annot_rectangle">Rectangle</string>
+    <string name="pdf_annot_ellipse">Ellipse</string>
+    <!-- Sticky note annotation on a PDF page -->
+    <string name="pdf_annot_note">Note</string>
+    <!-- %1$s: text contents of the selected sticky note -->
+    <string name="pdf_annot_note_preview">Note: %1$s</string>
+    <string name="pdf_annot_highlight_or_underline">Highlight or underline text</string>
+    <string name="pdf_annot_highlight_hint">Long-press a word and drag to select text, then choose a highlight colour, underline or strike-out.</string>
+    <!-- Toolbar menu for filling out flat PDF forms with text or marks -->
+    <string name="pdf_toolbar_fill">Fill</string>
+    <string name="pdf_fill_add_text">Add text</string>
+    <string name="pdf_fill_add_check_mark">Add check mark  ✓</string>
+    <string name="pdf_fill_add_cross_mark">Add cross mark  ✗</string>
+    <!-- Action to sign a PDF document -->
+    <string name="pdf_toolbar_sign">Sign</string>
+    <string name="pdf_search_close">Close search</string>
+    <string name="pdf_search_placeholder">Find in document</string>
+    <string name="pdf_search_searching">Searching…</string>
+    <!-- %1$d: current 1-based match index, %2$d: total matches found -->
+    <string name="pdf_search_matches">%1$d of %2$d</string>
+    <!-- %1$d: current 1-based match index, %2$d: matches found so far while still searching -->
+    <string name="pdf_search_matches_progress">%1$d of %2$d+</string>
+    <string name="pdf_search_previous">Previous match</string>
+    <string name="pdf_search_next">Next match</string>
+    <!-- Button to start searching -->
+    <string name="pdf_search_find">Find</string>
+    <!-- %1$s: search query that had no matches -->
+    <string name="pdf_search_no_matches">No matches for \"%1$s\"</string>
+    <!-- %1$d: number of selected words -->
+    <plurals name="pdf_selection_word_count">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
+    <string name="pdf_highlight_yellow">Highlight in yellow</string>
+    <string name="pdf_highlight_green">Highlight in green</string>
+    <string name="pdf_highlight_blue">Highlight in blue</string>
+    <string name="pdf_highlight_pink">Highlight in pink</string>
+    <string name="pdf_selection_strike_out">Strike out</string>
+    <string name="pdf_selection_clear">Clear selection</string>
+    <string name="pdf_note_dialog_title">Add a note</string>
+    <string name="pdf_link_email_title">Write an e-mail?</string>
+    <string name="pdf_link_web_title">Open link?</string>
+    <!-- Button to compose an e-mail to a mailto: link -->
+    <string name="pdf_link_write">Write</string>
+    <string name="pdf_scroll_handle_description">Scroll handle: drag to move through the pages</string>
+
+    <!-- PDF viewer tools and status messages -->
+    <string name="pdf_place_text_hint">Tap the page where the text should go</string>
+    <string name="pdf_place_check_hint">Tap the page to place a check mark</string>
+    <string name="pdf_place_cross_hint">Tap the page to place a cross mark</string>
+    <string name="pdf_place_note_hint">Tap the page where the note should go</string>
+    <string name="pdf_draw_ink_hint">Draw with your finger. Pinch to zoom.</string>
+    <string name="pdf_draw_rect_hint">Drag to draw a rectangle</string>
+    <string name="pdf_draw_ellipse_hint">Drag to draw an ellipse</string>
+    <!-- %1$s: name of the PDF form field -->
+    <string name="pdf_error_fill_field">Could not fill %1$s</string>
+    <!-- %1$s: name of the PDF form field -->
+    <string name="pdf_error_set_field">Could not set %1$s</string>
+    <string name="pdf_error_commit_mark">Could not add that to the page</string>
+    <string name="pdf_error_undo">Could not undo</string>
+    <string name="pdf_error_no_selectable_text">No selectable text here</string>
+    <string name="pdf_error_mark_text">Could not mark that text</string>
+    <string name="pdf_error_remove_annotation">Could not remove that</string>
+    <string name="pdf_error_add_shape">Could not add the shape</string>
+    <string name="pdf_error_add_drawing">Could not add the drawing</string>
+    <string name="pdf_error_add_note">Could not add the note</string>
+
+    <!-- PDF form fields and password prompt -->
+    <string name="pdf_form_no_options">No options</string>
+    <string name="pdf_form_type_value">Type a value…</string>
+    <string name="pdf_password_protected">This PDF is password protected</string>
+    <string name="pdf_password_label">Password</string>
+    <string name="pdf_password_incorrect">Incorrect password</string>
+
+    <!-- Marks, text background, and eyedropper -->
+    <string name="pdf_mark_text_description">Text mark</string>
+    <string name="pdf_mark_cross_description">Cross mark</string>
+    <string name="pdf_mark_check_description">Check mark</string>
+    <string name="pdf_mark_background">Background</string>
+    <string name="pdf_mark_keep_as_annotation_checked">☑ Keep as annotation</string>
+    <string name="pdf_mark_keep_as_annotation_unchecked">☐ Keep as annotation</string>
+    <string name="pdf_eyedropper_tap_page">Tap on a page to pick a colour</string>
+    <string name="pdf_eyedropper_hint">Touch the page and drag to a colour, then lift. Pinch to zoom.</string>
+    <string name="pdf_text_background_title">Text background</string>
+    <string name="pdf_text_background_pick">Pick from the page</string>
+    <string name="pdf_text_background_sample">Sample text</string>
+    <string name="pdf_text_background_hint">Drag the corner of the text to cover more. What\'s underneath is hidden, not removed from the file.</string>
+
+    <!-- Pens and colour names -->
+    <string name="pdf_pen_tune">Change the pen\'s colour and thickness</string>
+    <!-- %1$d: 1-based pen slot number, %2$s: colour name, %3$s: line thickness with unit -->
+    <string name="pdf_pen_description">Pen %1$d: %2$s, %3$s</string>
+    <string name="pdf_pen_change">Change this pen</string>
+    <string name="pdf_pen_use">Draw with this pen</string>
+    <!-- %1$d: 1-based pen slot number -->
+    <string name="pdf_pen_title">Pen %1$d</string>
+    <string name="pdf_pen_color">Colour</string>
+    <!-- %1$s: line thickness with unit (e.g. "2 pt") -->
+    <string name="pdf_pen_thickness_value">Thickness: %1$s</string>
+    <string name="pdf_pen_thickness">Thickness</string>
+    <!-- %1$s: numeric line width in typographic points -->
+    <string name="pdf_pen_width_pt">%1$s pt</string>
+    <string name="pdf_color_none">none</string>
+    <string name="pdf_color_white">white</string>
+    <string name="pdf_color_cream">cream</string>
+    <string name="pdf_color_light_grey">light grey</string>
+    <string name="pdf_color_light_yellow">light yellow</string>
+    <string name="pdf_color_light_green">light green</string>
+    <string name="pdf_color_light_blue">light blue</string>
+    <string name="pdf_color_light_pink">light pink</string>
+    <string name="pdf_color_red">red</string>
+    <string name="pdf_color_orange">orange</string>
+    <string name="pdf_color_yellow">yellow</string>
+    <string name="pdf_color_green">green</string>
+    <string name="pdf_color_teal">teal</string>
+    <string name="pdf_color_blue">blue</string>
+    <string name="pdf_color_indigo">indigo</string>
+    <string name="pdf_color_purple">purple</string>
+    <string name="pdf_color_pink">pink</string>
+    <string name="pdf_color_brown">brown</string>
+    <string name="pdf_color_grey">grey</string>
+    <string name="pdf_color_black">black</string>
+    <string name="pdf_color_custom">custom colour</string>
+    <string name="pdf_color_picked">picked colour</string>
+
+    <!-- Pages sheet -->
+    <string name="pdf_action_failed">That didn\'t work</string>
+    <!-- %1$d: number of pages extracted -->
+    <plurals name="pdf_pages_extracted">
+        <item quantity="one">Page saved as a new PDF</item>
+        <item quantity="other">%1$d pages saved as a new PDF</item>
+    </plurals>
+    <string name="pdf_insert_password_protected">That PDF is password protected</string>
+    <string name="pdf_pages_inserted">Pages inserted</string>
+    <string name="pdf_insert_failed">Could not insert that file</string>
+    <!-- %1$s: paper size name -->
+    <plurals name="pdf_pages_already_size">
+        <item quantity="one">That page is already %1$s</item>
+        <item quantity="other">Those pages are already %1$s</item>
+    </plurals>
+    <!-- %1$d: number of pages resized, %2$s: paper size name -->
+    <plurals name="pdf_pages_resized">
+        <item quantity="one">Page resized to %2$s</item>
+        <item quantity="other">%1$d pages resized to %2$s</item>
+    </plurals>
+    <!-- %1$d: number of selected pages -->
+    <string name="pdf_pages_selected_count">%1$d selected</string>
+    <!-- %1$d: total number of pages in the document -->
+    <string name="pdf_pages_title_count">Pages (%1$d)</string>
+    <string name="pdf_pages_cancel_selection">Cancel selection</string>
+    <string name="pdf_pages_select">Select pages</string>
+    <string name="pdf_pages_insert">Insert pages from another PDF</string>
+    <string name="pdf_pages_resize_all">Resize all pages</string>
+    <string name="pdf_pages_save_all_images">Save all pages as images</string>
+    <string name="pdf_pages_rotated">Rotated</string>
+    <!-- Keep the leading space (separates icon and label) -->
+    <string name="pdf_pages_action_rotate">" Rotate"</string>
+    <!-- Keep the leading space (separates icon and label) -->
+    <string name="pdf_pages_action_move">" Move"</string>
+    <!-- Keep the leading space (separates icon and label) -->
+    <string name="pdf_pages_action_resize">" Resize"</string>
+    <!-- Keep the leading space (separates icon and label) -->
+    <string name="pdf_pages_action_extract">" Extract"</string>
+    <!-- Keep the leading space (separates icon and label) -->
+    <string name="pdf_pages_action_save_images">" Save as images"</string>
+    <!-- Keep the leading space (separates icon and label) -->
+    <string name="pdf_pages_action_delete">" Delete"</string>
+    <string name="pdf_pages_tap_to_select">Tap pages to select them.</string>
+    <!-- %1$d: 1-based page number to delete -->
+    <string name="pdf_pages_delete_title_single">Delete page %1$d?</string>
+    <!-- %1$d: number of pages to delete -->
+    <plurals name="pdf_pages_delete_title_multiple">
+        <item quantity="one">Delete %1$d page?</item>
+        <item quantity="other">Delete %1$d pages?</item>
+    </plurals>
+    <plurals name="pdf_pages_delete_message">
+        <item quantity="one">It is removed from this document when you save it. Until then, Discard changes brings it all back.</item>
+        <item quantity="other">They are removed from this document when you save it. Until then, Discard changes brings it all back.</item>
+    </plurals>
+    <!-- %1$d: number of deleted pages -->
+    <plurals name="pdf_pages_deleted">
+        <item quantity="one">Page deleted</item>
+        <item quantity="other">%1$d pages deleted</item>
+    </plurals>
+    <string name="pdf_pages_move_title">Move to position</string>
+    <!-- %1$d: total number of pages in the document -->
+    <string name="pdf_pages_move_position_label">Position (1 to %1$d)</string>
+    <string name="pdf_pages_moved">Moved</string>
+    <string name="pdf_pages_move">Move</string>
+
+    <!-- Save pages as images dialog -->
+    <string name="pdf_page_images_format_jpeg">JPEG (smaller files)</string>
+    <string name="pdf_page_images_format_png">PNG (sharpest, larger files)</string>
+    <string name="pdf_page_images_quality_standard">Standard (150 dpi), good for sharing</string>
+    <string name="pdf_page_images_quality_high">High (300 dpi), good for printing</string>
+    <!-- %1$d: number of saved images, %2$s: folder name inside Pictures/Libreon -->
+    <plurals name="pdf_page_images_saved">
+        <item quantity="one">Saved %1$d image to Pictures/Libreon/%2$s</item>
+        <item quantity="other">Saved %1$d images to Pictures/Libreon/%2$s</item>
+    </plurals>
+    <!-- %1$s: error detail -->
+    <string name="pdf_page_images_save_failed">Could not save the images: %1$s</string>
+    <string name="pdf_page_images_encode_failed">could not encode the image</string>
+    <string name="pdf_page_images_gallery_refused">the gallery refused the image</string>
+    <!-- %1$d: 1-based page number to save -->
+    <string name="pdf_page_images_title_single">Save page %1$d as an image</string>
+    <!-- %1$d: number of pages to save as images -->
+    <plurals name="pdf_page_images_title_multiple">
+        <item quantity="one">Save %1$d page as an image</item>
+        <item quantity="other">Save %1$d pages as an image</item>
+    </plurals>
+    <!-- %1$d: current 1-based page being saved, %2$d: total pages to save -->
+    <string name="pdf_page_images_progress">Page %1$d of %2$d…</string>
+    <string name="pdf_page_images_select_hint">To save only some pages, select them in Pages (the grid button) first.</string>
+    <string name="pdf_page_images_format">Format</string>
+    <string name="pdf_page_images_quality">Quality</string>
+    <string name="pdf_page_images_save_to_gallery">Save to gallery</string>
+    <string name="pdf_page_images_share">Share</string>
+
+    <!-- Resize pages dialog and paper sizes -->
+    <string name="pdf_paper_a3" translatable="false">A3</string>
+    <string name="pdf_paper_a3_size">297 × 420 mm</string>
+    <string name="pdf_paper_a4" translatable="false">A4</string>
+    <string name="pdf_paper_a4_size">210 × 297 mm</string>
+    <string name="pdf_paper_a5" translatable="false">A5</string>
+    <string name="pdf_paper_a5_size">148 × 210 mm</string>
+    <!-- US Letter paper size (8.5 × 11 inches) -->
+    <string name="pdf_paper_letter">Letter</string>
+    <string name="pdf_paper_letter_size">8.5 × 11 in</string>
+    <!-- US Legal paper size (8.5 × 14 inches) -->
+    <string name="pdf_paper_legal">Legal</string>
+    <string name="pdf_paper_legal_size">8.5 × 14 in</string>
+    <string name="pdf_orientation_keep">Same as each page</string>
+    <string name="pdf_orientation_portrait">Portrait</string>
+    <string name="pdf_orientation_landscape">Landscape</string>
+    <string name="pdf_resize_title_single">Resize page</string>
+    <!-- %1$d: total number of pages being resized -->
+    <plurals name="pdf_resize_title_all">
+        <item quantity="one">Resize all %1$d page</item>
+        <item quantity="other">Resize all %1$d pages</item>
+    </plurals>
+    <!-- %1$d: number of selected pages being resized -->
+    <plurals name="pdf_resize_title_selected">
+        <item quantity="one">Resize %1$d page</item>
+        <item quantity="other">Resize %1$d pages</item>
+    </plurals>
+    <string name="pdf_resize_description">The content is scaled to fit the new size, keeps its proportions and is centred.</string>
+    <string name="pdf_resize_paper_size">Paper size</string>
+    <string name="pdf_resize_orientation">Orientation</string>
+    <string name="pdf_resize">Resize</string>
+
+    <!-- Save signed document dialog -->
+    <string name="pdf_save_signed_title">Save signed document</string>
+    <!-- %1$s: suggested filename for the new signed copy, %2$s: original document name -->
+    <string name="pdf_save_signed_message">Save the signed copy as a new file (\"%1$s\") and keep \"%2$s\" unchanged?</string>
+    <string name="pdf_save_signed_as_new">Save as new file</string>
+    <string name="pdf_save_signed_overwrite">Overwrite original</string>
+
+    <!-- Signatures sheet and capture pad -->
+    <string name="pdf_signature_load_failed">Could not load the signature</string>
+    <string name="pdf_signature_import_failed">Could not import the image</string>
+    <string name="pdf_signature_save_failed">Could not save the signature</string>
+    <string name="pdf_signatures_title">Signatures</string>
+    <string name="pdf_initials">Initials</string>
+    <string name="pdf_signatures_empty_initials">No saved initials yet.</string>
+    <string name="pdf_signatures_empty">No saved signatures yet.</string>
+    <string name="pdf_signatures_draw_new">Draw new</string>
+    <string name="pdf_signatures_import_image">Import image</string>
+    <string name="pdf_signatures_local_notice">Signatures are stored only on this device.</string>
+    <string name="pdf_signature_select">Select signature</string>
+    <string name="pdf_signature_saved">Saved signature</string>
+    <string name="pdf_signature_draw_initials">Draw your initials</string>
+    <string name="pdf_signature_draw_signature">Draw your signature</string>
+    <string name="pdf_signature_initials_pad">Initials pad</string>
+    <string name="pdf_signature_pad">Signature pad</string>
+    <string name="pdf_signature_sign_here">Sign here</string>
+    <!-- Ink colour option in the signature pad -->
+    <string name="pdf_signature_color_black">Black</string>
+    <!-- Ink colour option in the signature pad -->
+    <string name="pdf_signature_color_blue">Blue</string>
+</resources>
