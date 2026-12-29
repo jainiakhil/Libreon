@@ -65,6 +65,7 @@ import dev.offlineoffice.app.data.Settings
 fun SettingsScreen(settings: Settings, onLicenses: () -> Unit, onDismiss: () -> Unit) {
     val theme by settings.theme.collectAsState()
     val tabBar by settings.tabBar.collectAsState()
+    val hideBars by settings.hideBars.collectAsState()
     val context = LocalContext.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
@@ -112,6 +113,14 @@ fun SettingsScreen(settings: Settings, onLicenses: () -> Unit, onDismiss: () -> 
                     headlineContent = { Text(stringResource(R.string.ui_settings_tab_bar)) },
                     supportingContent = { Text(stringResource(R.string.ui_settings_tab_bar_description)) },
                     trailingContent = { Switch(checked = tabBar, onCheckedChange = null) },
+                )
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                SectionTitle(stringResource(R.string.ui_settings_reading))
+                ListItem(
+                    modifier = Modifier.toggleable(value = hideBars, role = Role.Switch) { settings.setHideBars(it) },
+                    headlineContent = { Text(stringResource(R.string.ui_settings_hide_bars)) },
+                    supportingContent = { Text(stringResource(R.string.ui_settings_hide_bars_description)) },
+                    trailingContent = { Switch(checked = hideBars, onCheckedChange = null) },
                 )
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 SectionTitle(stringResource(R.string.ui_settings_fonts))

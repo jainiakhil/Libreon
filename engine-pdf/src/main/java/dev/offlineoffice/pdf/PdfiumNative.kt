@@ -122,4 +122,13 @@ internal object PdfiumNative {
 
     /** Writes a copy of the document to [fd] (not closed). */
     @JvmStatic external fun save(handle: Long, fd: Int, incremental: Boolean): Boolean
+
+    /** [width, height] in pixels for each picture on the page. */
+    @JvmStatic external fun pictureSizes(handle: Long, index: Int): IntArray
+
+    /** Draws picture [which] of the page to fill [bitmap] (ARGB_8888), with its transparency. */
+    @JvmStatic external fun drawPicture(handle: Long, index: Int, which: Int, bitmap: Bitmap): Boolean
+
+    /** The JPEG file stored for picture [which], or null when it has to be drawn. */
+    @JvmStatic external fun pictureJpeg(handle: Long, index: Int, which: Int): ByteArray?
 }

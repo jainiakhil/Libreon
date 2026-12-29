@@ -28,6 +28,15 @@ class Settings(context: Context) {
     private val _tabBar = MutableStateFlow(prefs.getBoolean(KEY_TAB_BAR, true))
     val tabBar: StateFlow<Boolean> = _tabBar.asStateFlow()
 
+    /** Whether the bars go away while scrolling on in a PDF. */
+    private val _hideBars = MutableStateFlow(prefs.getBoolean(KEY_HIDE_BARS, true))
+    val hideBars: StateFlow<Boolean> = _hideBars.asStateFlow()
+
+    fun setHideBars(hide: Boolean) {
+        prefs.edit().putBoolean(KEY_HIDE_BARS, hide).apply()
+        _hideBars.value = hide
+    }
+
     /** Tabs whose document is shown with light pages while the app is dark. */
     private val _lightTabs = MutableStateFlow(prefs.getStringSet(KEY_LIGHT_TABS, emptySet()).orEmpty().toSet())
     val lightTabs: StateFlow<Set<String>> = _lightTabs.asStateFlow()
@@ -82,6 +91,7 @@ class Settings(context: Context) {
     private companion object {
         const val KEY_THEME = "theme"
         const val KEY_TAB_BAR = "tabBar"
+        const val KEY_HIDE_BARS = "hideBars"
         const val KEY_LIGHT_TABS = "lightTabs"
         // Renamed when the tip gained the long-press hint, so it shows once more.
         const val KEY_OFFICE_TIP = "officeTipSeen2"

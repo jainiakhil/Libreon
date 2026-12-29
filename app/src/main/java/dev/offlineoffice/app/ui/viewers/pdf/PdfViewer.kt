@@ -3,6 +3,9 @@ package dev.offlineoffice.app.ui.viewers.pdf
 
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -92,9 +95,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.offlineoffice.app.R
 import dev.offlineoffice.app.session.PdfSession
+import dev.offlineoffice.app.text.WordCounter
+import dev.offlineoffice.app.ui.LocalBarsHidden
 import dev.offlineoffice.app.ui.LocalFullScreen
 import dev.offlineoffice.app.ui.openExternalLink
-import dev.offlineoffice.app.text.WordCounter
 import dev.offlineoffice.pdf.AnnotType
 import dev.offlineoffice.pdf.FormType
 import kotlinx.coroutines.flow.combine
@@ -157,7 +161,13 @@ fun PdfViewer(session: PdfSession) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        if (!LocalFullScreen.current) {
+        // Something being placed, drawn or searched for keeps the toolbar in reach.
+        val busy = state.searchOpen || state.tool != null || state.drawTool != null || state.eyedropper != null
+        AnimatedVisibility(
+            visible = !LocalFullScreen.current && (!LocalBarsHidden.current || busy),
+            enter = expandVertically(expandFrom = Alignment.Bottom),
+            exit = shrinkVertically(shrinkTowards = Alignment.Bottom),
+        ) {
             PdfToolbar(
                 state = state,
                 onThumbnails = { state.commitEdit(); state.finishDrawing(); showThumbnails = true },

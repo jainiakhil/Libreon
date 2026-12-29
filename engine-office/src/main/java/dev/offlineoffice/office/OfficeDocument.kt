@@ -261,11 +261,16 @@ internal class OfficeDocument(private val context: Context, val file: File) {
         webView.evaluateJavascript(KEYBOARD_BUTTON_JS, null)
     }
 
-    /** Writes the document as a PDF to [target], leaving the document itself as it is. */
-    suspend fun exportPdf(target: File) {
+    /**
+     * Writes the document to [target], leaving the document itself as it is: as a PDF, or for a
+     * .csv [target] every sheet of a spreadsheet as "<target>-<sheet>.csv" beside it.
+     */
+    suspend fun export(target: File) {
         check(_state.value == State.Ready) { "The document is not open" }
+        val csv = target.extension == "csv"
         target.delete()
-        OfficeEngine.call(context) { bridge.saveAs(Uri.fromFile(target).toString(), "pdf", null) }
+        OfficeEngine.call(context) { bridge.saveAs(Uri.fromFile(target).toString(), target.extension, if (csv) CSV_ALL_SHEETS else null) }
+        if (csv) return // An empty sheet writes no file; the caller looks at what is there.
         if (target.length() == 0L) throw IOException(context.getString(R.string.office_error_pdf_export_failed))
     }
 
@@ -480,6 +485,8 @@ internal class OfficeDocument(private val context: Context, val file: File) {
 
     private companion object {
         const val TAG = "OfficeDocument"
+        /** Comma, double quotes, UTF-8, cells as shown, one file per sheet (LibreOffice's CSV filter tokens). */
+        const val CSV_ALL_SHEETS = "44,34,76,1,,0,false,true,false,false,false,-1"
         const val FRONT_END = "file:///android_asset/dist/cool.html"
         /** The front-end uses class static blocks (94) and structuredClone (98). */
         const val MIN_WEBVIEW_MAJOR = 98

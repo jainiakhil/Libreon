@@ -20,8 +20,8 @@ internal object OfficeProtocol {
     const val FIND_CLEAR = 8
     /** arg1: request id. */
     const val GET_SELECTION = 9
-    /** Data: [KEY_PATH], the PDF to write; arg1: request id. */
-    const val EXPORT_PDF = 11
+    /** Data: [KEY_PATH], the PDF or CSV file to write; arg1: request id. */
+    const val EXPORT = 11
     /** Keyboard relay (see [KeyboardRelay]): data: [KEY_MESSAGE], text typed at the cursor. */
     const val IME_TEXT = 12
     /** Keyboard relay: arg1: characters to delete before the cursor. */

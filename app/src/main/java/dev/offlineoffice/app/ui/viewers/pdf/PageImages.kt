@@ -1,14 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.offlineoffice.app.ui.viewers.pdf
 
-import android.content.ClipData
-import android.content.ContentValues
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Environment
-import android.provider.MediaStore
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
@@ -37,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import dev.offlineoffice.app.R
+import dev.offlineoffice.app.extract.SharedFiles
 import dev.offlineoffice.app.session.PdfSession
 import java.io.File
 import java.io.IOException
@@ -71,7 +67,7 @@ fun PageImagesDialog(session: PdfSession, documentName: String, selection: List<
     var quality by remember { mutableStateOf(PageImageQuality.STANDARD) }
     var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val pages = selection?.sorted() ?: session.pageSizes.indices.toList()
-    val base = imageBaseName(documentName)
+    val base = SharedFiles.baseName(documentName)
 
     fun export(share: Boolean) {
         progress = 0 to pages.size
@@ -89,7 +85,7 @@ fun PageImagesDialog(session: PdfSession, documentName: String, selection: List<
             progress = null
             result.onSuccess { uris ->
                 if (share) {
-                    shareImages(context, uris, format)
+                    SharedFiles.share(context, uris, format.mimeType)
                 } else {
                     Toast.makeText(
                         context,
@@ -166,10 +162,6 @@ private fun <T> Choice(title: String, options: List<T>, chosen: T, label: (T) ->
     }
 }
 
-/** "Report (final).pdf" → "Report (final)", safe as a folder and file name. */
-private fun imageBaseName(documentName: String): String =
-    documentName.substringBeforeLast('.').replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_").trim().take(80).ifBlank { "Document" }
-
 /**
  * Renders [page] and writes it: into the gallery, or (for [forShare]) into the cache's share
  * folder, which only the app picked in the share sheet is given access to.
@@ -195,41 +187,14 @@ private suspend fun writePage(
                 file.outputStream().use { if (!bitmap.compress(format.compress, format.quality, it)) throw IOException(context.getString(R.string.pdf_page_images_encode_failed)) }
                 FileProvider.getUriForFile(context, "${context.packageName}.files", file)
             } else {
-                val values = ContentValues().apply {
-                    put(MediaStore.Images.Media.DISPLAY_NAME, name)
-                    put(MediaStore.Images.Media.MIME_TYPE, format.mimeType)
-                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Libreon/$base")
-                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                SharedFiles.addPicture(context, name, format.mimeType, base) {
+                    if (!bitmap.compress(format.compress, format.quality, it)) throw IOException(context.getString(R.string.pdf_page_images_encode_failed))
                 }
-                val resolver = context.contentResolver
-                val uri = resolver.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
-                    ?: throw IOException(context.getString(R.string.pdf_page_images_gallery_refused))
-                try {
-                    resolver.openOutputStream(uri)!!.use { if (!bitmap.compress(format.compress, format.quality, it)) throw IOException(context.getString(R.string.pdf_page_images_encode_failed)) }
-                    resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
-                } catch (e: Exception) {
-                    resolver.delete(uri, null, null)
-                    throw e
-                }
-                uri
             }
         }
     } finally {
         bitmap.recycle()
     }
-}
-
-private fun shareImages(context: Context, uris: List<Uri>, format: PageImageFormat) {
-    if (uris.isEmpty()) return
-    val send = if (uris.size == 1) {
-        Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.first())
-    } else {
-        Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-    }
-    send.type = format.mimeType
-    send.clipData = ClipData.newRawUri(null, uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
-    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(send, null))
 }
 
 /** Very large pages (posters, maps) are capped so the image still fits in memory. */

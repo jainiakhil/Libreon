@@ -88,7 +88,13 @@ class OfficeSession(
     }
 
     override suspend fun exportPdf(target: File) {
-        document.exportPdf(target)
+        document.export(target)
+    }
+
+    /** Writes each sheet of a spreadsheet, as shown, to a CSV file in [dir]. */
+    suspend fun exportSheets(dir: File): List<File> {
+        document.export(File(dir, "sheet.csv"))
+        return withContext(Dispatchers.IO) { dir.listFiles { f -> f.extension == "csv" && f.length() > 0 }.orEmpty().sortedBy { it.lastModified() } }
     }
 
     override fun markSaved() {

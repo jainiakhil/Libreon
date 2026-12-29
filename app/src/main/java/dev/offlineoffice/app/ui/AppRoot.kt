@@ -2,20 +2,32 @@
 package dev.offlineoffice.app.ui
 
 import android.app.Activity
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.NoteAdd
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.ClearAll
 import androidx.compose.material.icons.outlined.Close
@@ -25,10 +37,11 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Numbers
-import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.SaveAlt
@@ -36,7 +49,6 @@ import androidx.compose.material.icons.outlined.SaveAs
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Checkbox
@@ -68,8 +80,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -86,14 +101,16 @@ import dev.offlineoffice.app.data.Settings
 import dev.offlineoffice.app.data.TabEntity
 import dev.offlineoffice.app.doc.DocumentKind
 import dev.offlineoffice.app.doc.NewFile
+import dev.offlineoffice.app.extract.ExtractDialog
+import dev.offlineoffice.app.session.DocumentSession
 import dev.offlineoffice.app.session.DocumentTools
 import dev.offlineoffice.app.session.PdfSession
-import dev.offlineoffice.app.ui.viewers.pdf.PageImagesDialog
 import dev.offlineoffice.app.session.SaveAdvice
 import dev.offlineoffice.app.tabs.SaveResult
 import dev.offlineoffice.app.tabs.SessionState
 import dev.offlineoffice.app.tabs.TabManager
 import dev.offlineoffice.app.ui.viewers.DocumentHost
+import dev.offlineoffice.app.ui.viewers.pdf.PageImagesDialog
 import dev.offlineoffice.app.ui.viewers.pdf.SaveAsNewDialog
 import kotlinx.coroutines.launch
 
@@ -123,6 +140,7 @@ fun AppRoot(
     var showHome by remember { mutableStateOf(false) }
     var showSwitcher by remember { mutableStateOf(false) }
     var showNewFile by remember { mutableStateOf(false) }
+    var extractFrom by remember { mutableStateOf<Pair<TabEntity, DocumentSession>?>(null) }
     var pageImagesFor by remember { mutableStateOf<PdfSession?>(null) }
     var showLicenses by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -148,6 +166,15 @@ fun AppRoot(
     if (active == null) fullScreen = false
     BackHandler(enabled = fullScreen) { fullScreen = false }
     FullScreenEffect(fullScreen)
+
+    // Reading on in a PDF hides the bars; scrolling up brings them back. Screen readers scroll
+    // by themselves and need the bars to stay where they are.
+    val hideBars by settings.hideBars.collectAsState()
+    val touchExploration = remember { context.getSystemService(AccessibilityManager::class.java) }.isTouchExplorationEnabled
+    val barDistance = with(LocalDensity.current) { 48.dp.toPx() }
+    val bars = remember(active?.id, barDistance) { HidingBars(barDistance) }
+    val barsCanHide = hideBars && !touchExploration && active?.kind == DocumentKind.PDF
+    val barsHidden = barsCanHide && bars.hidden
 
     fun select(id: String) {
         showHome = false
@@ -176,7 +203,11 @@ fun AppRoot(
 
     Scaffold(
         topBar = {
-            if (!fullScreen) Column {
+            AnimatedVisibility(
+                visible = !fullScreen && !barsHidden,
+                enter = expandVertically(expandFrom = Alignment.Bottom),
+                exit = shrinkVertically(shrinkTowards = Alignment.Bottom),
+            ) { Column {
                 TopAppBar(
                     title = {
                         if (active == null) {
@@ -226,6 +257,10 @@ fun AppRoot(
                                 ?.let { tab -> { onExportPdf(tab.id, tab.displayName) } },
                             onPageImages = active?.let { tab -> (sessions[tab.id] as? SessionState.Ready)?.session as? PdfSession }
                                 ?.let { pdf -> { pageImagesFor = pdf } },
+                            onExtract = active?.let { tab -> (sessions[tab.id] as? SessionState.Ready)?.session?.let { tab to it } }
+                                ?.takeIf { (tab, _) -> tab.kind.engine != DocumentKind.Engine.TEXT }
+                                ?.let { from -> { extractFrom = from } },
+                            extractLabel = if (active?.kind == DocumentKind.PDF) R.string.extract_menu_pictures else R.string.extract_menu,
                             onFullScreen = { fullScreen = true },
                             onDiscard = active?.takeIf { it.dirty }?.let { tab -> { confirmDiscard = tab } },
                             lightPages = active?.takeIf { dark }?.let { it.id in lightTabs },
@@ -252,9 +287,17 @@ fun AppRoot(
                         }
                     }
                 }
-            }
+            } }
         },
-    ) { padding ->
+    ) { scaffoldPadding ->
+        // While the bars slide away the page must not go under the status bar.
+        val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val padding = PaddingValues(
+            start = scaffoldPadding.calculateStartPadding(LocalLayoutDirection.current),
+            top = maxOf(scaffoldPadding.calculateTopPadding(), statusBar),
+            end = scaffoldPadding.calculateEndPadding(LocalLayoutDirection.current),
+            bottom = scaffoldPadding.calculateBottomPadding(),
+        )
         // The keyboard covers the navigation bar, which [padding] already leaves room for.
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             if (active == null) {
@@ -273,8 +316,10 @@ fun AppRoot(
                             val light = dark && active.id in lightTabs
                             AppTheme(dark = dark && !light) {
                                 Surface(color = MaterialTheme.colorScheme.background) {
-                                    CompositionLocalProvider(LocalFullScreen provides fullScreen) {
-                                        DocumentHost(state.session, onSave = { if (active.dirty) save(active) }, onReload = { tabs.reload(active.id) })
+                                    CompositionLocalProvider(LocalFullScreen provides fullScreen, LocalBarsHidden provides barsHidden) {
+                                        Box(if (barsCanHide) Modifier.nestedScroll(bars) else Modifier) {
+                                            DocumentHost(state.session, onSave = { if (active.dirty) save(active) }, onReload = { tabs.reload(active.id) })
+                                        }
                                     }
                                 }
                             }
@@ -299,6 +344,9 @@ fun AppRoot(
                 IconButton(onClick = { fullScreen = false }) { Icon(Icons.Outlined.FullscreenExit, stringResource(R.string.ui_exit_full_screen)) }
             }
         }
+    }
+    extractFrom?.let { (tab, session) ->
+        ExtractDialog(session, tab.displayName, tabs, onDismiss = { extractFrom = null })
     }
     pageImagesFor?.let { pdf ->
         PageImagesDialog(pdf, pdf.documentName, selection = null, onDismiss = { pageImagesFor = null })
@@ -426,6 +474,9 @@ private fun OverflowMenu(
     onExportPdf: (() -> Unit)?,
     /** Shown for PDFs. */
     onPageImages: (() -> Unit)?,
+    /** Shown for PDFs and Office documents. */
+    onExtract: (() -> Unit)?,
+    @StringRes extractLabel: Int,
     onFullScreen: () -> Unit,
     /** Shown when the document has unsaved changes. */
     onDiscard: (() -> Unit)?,
@@ -467,6 +518,13 @@ private fun OverflowMenu(
                         text = { Text(stringResource(R.string.ui_menu_save_pages_as_images)) },
                         leadingIcon = { Icon(Icons.Outlined.Image, null) },
                         onClick = { expanded = false; images() },
+                    )
+                }
+                onExtract?.let { extract ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(extractLabel)) },
+                        leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, null) },
+                        onClick = { expanded = false; extract() },
                     )
                 }
                 onExportPdf?.let { export ->

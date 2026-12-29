@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <list>
 #include <mutex>
@@ -1590,6 +1591,153 @@ Java_dev_offlineoffice_pdf_PdfiumNative_extractPages(JNIEnv* env, jclass, jlong 
     }
     FPDF_CloseDocument(out);
     return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+// --- pictures (issue #37) ---
+
+}  // extern "C"
+
+namespace {
+
+// A page loaded on its own, apart from the cache: reading a picture changes its matrix for a
+// moment, which must never reach the copy the user edits.
+struct OwnPage {
+    FPDF_PAGE page;
+    OwnPage(Document* d, int index) : page(FPDF_LoadPage(d->doc, index)) {}
+    ~OwnPage() {
+        if (page != nullptr) FPDF_ClosePage(page);
+    }
+    OwnPage(const OwnPage&) = delete;
+    OwnPage& operator=(const OwnPage&) = delete;
+};
+
+// The picture objects of a page in drawing order, including those grouped in form objects.
+void CollectPictures(FPDF_PAGEOBJECT object, int depth, std::vector<FPDF_PAGEOBJECT>* out) {
+    const int type = FPDFPageObj_GetType(object);
+    if (type == FPDF_PAGEOBJ_IMAGE) {
+        out->push_back(object);
+    } else if (type == FPDF_PAGEOBJ_FORM && depth < 8) {
+        const int count = FPDFFormObj_CountObjects(object);
+        for (int i = 0; i < count; ++i) {
+            FPDF_PAGEOBJECT child = FPDFFormObj_GetObject(object, static_cast<unsigned long>(i));
+            if (child != nullptr) CollectPictures(child, depth + 1, out);
+        }
+    }
+}
+
+std::vector<FPDF_PAGEOBJECT> PagePictures(FPDF_PAGE page) {
+    std::vector<FPDF_PAGEOBJECT> out;
+    const int count = FPDFPage_CountObjects(page);
+    for (int i = 0; i < count; ++i) CollectPictures(FPDFPage_GetObject(page, i), 0, &out);
+    return out;
+}
+
+// True when the picture's own JPEG file can be used as it is: nothing on top of the JPEG
+// coding, plain grey or RGB, and no transparency mask.
+bool IsPlainJpeg(FPDF_PAGEOBJECT picture, FPDF_PAGE page) {
+    if (FPDFImageObj_GetImageFilterCount(picture) != 1) return false;
+    char filter[32] = {};
+    FPDFImageObj_GetImageFilter(picture, 0, filter, sizeof(filter));
+    if (std::strcmp(filter, "DCTDecode") != 0) return false;
+    FPDF_IMAGEOBJ_METADATA meta{};
+    if (!FPDFImageObj_GetImageMetadata(picture, page, &meta)) return false;
+    return meta.bits_per_pixel == 24 || meta.bits_per_pixel == 8;
+}
+
+}  // namespace
+
+extern "C" {
+
+// [width, height] in pixels for each picture on the page.
+JNIEXPORT jintArray JNICALL
+Java_dev_offlineoffice_pdf_PdfiumNative_pictureSizes(JNIEnv* env, jclass, jlong handle, jint index) {
+    std::lock_guard<std::mutex> guard(g_lock);
+    std::vector<jint> sizes;
+    const OwnPage own(FromHandle(handle), index);
+    if (own.page != nullptr) {
+        for (FPDF_PAGEOBJECT picture : PagePictures(own.page)) {
+            unsigned int width = 0;
+            unsigned int height = 0;
+            FPDFImageObj_GetImagePixelSize(picture, &width, &height);
+            sizes.push_back(static_cast<jint>(width));
+            sizes.push_back(static_cast<jint>(height));
+        }
+    }
+    jintArray out = env->NewIntArray(static_cast<jsize>(sizes.size()));
+    if (out != nullptr) env->SetIntArrayRegion(out, 0, static_cast<jsize>(sizes.size()), sizes.data());
+    return out;
+}
+
+// Draws picture |which| of the page to fill |bitmap|, with its transparency.
+JNIEXPORT jboolean JNICALL
+Java_dev_offlineoffice_pdf_PdfiumNative_drawPicture(JNIEnv* env, jclass, jlong handle, jint index,
+                                                    jint which, jobject bitmap) {
+    std::lock_guard<std::mutex> guard(g_lock);
+    Document* d = FromHandle(handle);
+    AndroidBitmapInfo info{};
+    if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
+        info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) {
+        return JNI_FALSE;
+    }
+    const OwnPage own(d, index);
+    if (own.page == nullptr) return JNI_FALSE;
+    const std::vector<FPDF_PAGEOBJECT> pictures = PagePictures(own.page);
+    if (which < 0 || static_cast<size_t>(which) >= pictures.size()) return JNI_FALSE;
+    // PDFium draws a picture at its size on the page: make that the size asked for.
+    const FS_MATRIX upright{static_cast<float>(info.width), 0, 0, static_cast<float>(info.height), 0, 0};
+    if (!FPDFPageObj_SetMatrix(pictures[which], &upright)) return JNI_FALSE;
+    FPDF_BITMAP source = FPDFImageObj_GetRenderedBitmap(d->doc, own.page, pictures[which]);
+    if (source == nullptr) return JNI_FALSE;
+    const int format = FPDFBitmap_GetFormat(source);
+    const int bytes = format == FPDFBitmap_Gray ? 1 : format == FPDFBitmap_BGR ? 3 : 4;
+    const bool alpha = format == FPDFBitmap_BGRA || format == FPDFBitmap_BGRA_Premul;
+    const bool premultiplied = format != FPDFBitmap_BGRA;
+    const auto* from = static_cast<const uint8_t*>(FPDFBitmap_GetBuffer(source));
+    const int stride = FPDFBitmap_GetStride(source);
+    const uint32_t width = std::min(info.width, static_cast<uint32_t>(FPDFBitmap_GetWidth(source)));
+    const uint32_t height = std::min(info.height, static_cast<uint32_t>(FPDFBitmap_GetHeight(source)));
+    void* pixels = nullptr;
+    const bool ok = from != nullptr && AndroidBitmap_lockPixels(env, bitmap, &pixels) == ANDROID_BITMAP_RESULT_SUCCESS;
+    if (ok) {
+        for (uint32_t y = 0; y < height; ++y) {
+            const uint8_t* in = from + static_cast<size_t>(y) * stride;
+            uint8_t* to = static_cast<uint8_t*>(pixels) + static_cast<size_t>(y) * info.stride;
+            for (uint32_t x = 0; x < width; ++x, in += bytes, to += 4) {
+                const int a = alpha ? in[3] : 255;
+                // Android's bitmaps hold colours already multiplied by the opacity.
+                const auto channel = [&](int c) {
+                    const int v = bytes == 1 ? in[0] : in[c];
+                    return static_cast<uint8_t>(premultiplied ? v : (v * a + 127) / 255);
+                };
+                to[0] = channel(2);
+                to[1] = channel(1);
+                to[2] = channel(0);
+                to[3] = static_cast<uint8_t>(a);
+            }
+        }
+        AndroidBitmap_unlockPixels(env, bitmap);
+    }
+    FPDFBitmap_Destroy(source);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+// The JPEG file stored in the PDF for picture |which|, or null when it has to be drawn.
+JNIEXPORT jbyteArray JNICALL
+Java_dev_offlineoffice_pdf_PdfiumNative_pictureJpeg(JNIEnv* env, jclass, jlong handle, jint index, jint which) {
+    std::lock_guard<std::mutex> guard(g_lock);
+    const OwnPage own(FromHandle(handle), index);
+    if (own.page == nullptr) return nullptr;
+    const std::vector<FPDF_PAGEOBJECT> pictures = PagePictures(own.page);
+    if (which < 0 || static_cast<size_t>(which) >= pictures.size()) return nullptr;
+    FPDF_PAGEOBJECT picture = pictures[which];
+    if (!IsPlainJpeg(picture, own.page) || FPDFPageObj_HasTransparency(picture)) return nullptr;
+    const unsigned long size = FPDFImageObj_GetImageDataRaw(picture, nullptr, 0);
+    if (size == 0 || size > 64UL * 1024 * 1024) return nullptr;
+    std::vector<uint8_t> data(size);
+    FPDFImageObj_GetImageDataRaw(picture, data.data(), size);
+    jbyteArray out = env->NewByteArray(static_cast<jsize>(size));
+    if (out != nullptr) env->SetByteArrayRegion(out, 0, static_cast<jsize>(size), reinterpret_cast<const jbyte*>(data.data()));
+    return out;
 }
 
 }  // extern "C"

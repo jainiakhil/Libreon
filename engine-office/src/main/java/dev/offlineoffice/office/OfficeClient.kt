@@ -243,13 +243,13 @@ class OfficeClient(context: Context) {
         }
     }
 
-    /** Has the engine write the document, with any unsaved edits, as a PDF to [target]. */
-    suspend fun exportPdf(target: File) = withContext(Dispatchers.Main) {
+    /** Has the engine write the document, with any unsaved edits, to [target], as a PDF or (for a .csv) as CSV. */
+    suspend fun export(target: File) = withContext(Dispatchers.Main) {
         val id = ++nextSaveId
         val result = CompletableDeferred<String?>()
         saves[id] = result
         try {
-            send(P.EXPORT_PDF, id, data = Bundle().apply { putString(P.KEY_PATH, target.absolutePath) })
+            send(P.EXPORT, id, data = Bundle().apply { putString(P.KEY_PATH, target.absolutePath) })
             withTimeout(SAVE_TIMEOUT_MS) { result.await() }?.let { throw IOException(it) }
         } finally {
             saves.remove(id)

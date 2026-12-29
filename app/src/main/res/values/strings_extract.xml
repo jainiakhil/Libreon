@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Saving the pictures and tables of a document as files of their own. -->
+<resources>
+    <string name="extract_menu">Save pictures and tables</string>
+    <string name="extract_menu_pictures">Save pictures</string>
+    <string name="extract_title">Pictures and tables</string>
+    <string name="extract_title_pictures">Pictures</string>
+    <string name="extract_looking">Looking through the document…</string>
+    <!-- %1$d: page number, %2$d: number of pages -->
+    <string name="extract_looking_page">Looking at page %1$d of %2$d…</string>
+    <string name="extract_saving">Saving…</string>
+    <string name="extract_nothing">No pictures or tables were found in this document.</string>
+    <string name="extract_nothing_pdf">No pictures were found in this PDF. Drawings and text cannot be saved this way; \"Save pages as images\" saves whole pages.</string>
+    <string name="extract_all">Select all</string>
+    <!-- %1$d: number of pictures shown -->
+    <string name="extract_limited">Only the first %1$d pictures are shown.</string>
+    <string name="extract_close">Close</string>
+    <!-- %1$s: what went wrong -->
+    <string name="extract_failed">Could not save the pictures and tables: %1$s</string>
+    <!-- Spoken by screen readers. %1$s: the picture\'s number -->
+    <string name="extract_picture">Picture %1$s</string>
+    <string name="extract_table_number">Table %1$d</string>
+    <!-- File names. %1$s: the document\'s name, %2$s: a number -->
+    <string name="extract_file_picture">%1$s picture %2$s</string>
+    <string name="extract_file_table">%1$s table %2$s</string>
+    <plurals name="extract_rows">
+        <item quantity="one">%1$d row</item>
+        <item quantity="other">%1$d rows</item>
+    </plurals>
+    <plurals name="extract_columns">
+        <item quantity="one">%1$d column</item>
+        <item quantity="other">%1$d columns</item>
+    </plurals>
+    <plurals name="extract_saved_pictures">
+        <item quantity="one">%1$d picture saved to the gallery</item>
+        <item quantity="other">%1$d pictures saved to the gallery</item>
+    </plurals>
+    <plurals name="extract_saved_tables">
+        <item quantity="one">%1$d table saved to Downloads as CSV</item>
+        <item quantity="other">%1$d tables saved to Downloads as CSV</item>
+    </plurals>
+</resources>

@@ -173,6 +173,9 @@
     <string name="ui_settings_tabs">Tabs</string>
     <string name="ui_settings_tab_bar">Tab bar on wide screens</string>
     <string name="ui_settings_tab_bar_description">Shown in landscape and on tablets. The arrow button in the top bar also hides it.</string>
+    <string name="ui_settings_reading">Reading</string>
+    <string name="ui_settings_hide_bars">Hide bars while scrolling</string>
+    <string name="ui_settings_hide_bars_description">In PDFs, scroll down for more room and scroll up to bring the bars back</string>
     <string name="ui_settings_fonts">Fonts</string>
     <string name="ui_settings_tips">Tips</string>
     <string name="ui_settings_tips_reset_toast">Tips will show again</string>
@@ -320,4 +323,6 @@
     <!-- %1$d is the line number; %2$d is the column number -->
     <string name="ui_text_json_invalid_position">Line %1$d, column %2$d</string>
 
+    <string name="ui_extra_picture">The Libreon fox flying past</string>
+    <string name="ui_extra_message">You found the fox! Thanks for using Libreon.</string>
 </resources>

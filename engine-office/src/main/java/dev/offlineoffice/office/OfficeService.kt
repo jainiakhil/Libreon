@@ -52,7 +52,7 @@ class OfficeService : Service() {
             )
             P.FIND_CLEAR -> document?.clearFind()
             P.GET_SELECTION -> selection(msg.arg1)
-            P.EXPORT_PDF -> exportPdf(msg.arg1, File(checkNotNull(msg.data.getString(P.KEY_PATH))))
+            P.EXPORT -> export(msg.arg1, File(checkNotNull(msg.data.getString(P.KEY_PATH))))
             P.IME_TEXT -> msg.data.getString(P.KEY_MESSAGE)?.let { document?.relayText(it) }
             P.IME_DELETE -> document?.relayDelete(msg.arg1)
             P.IME_KEY -> msg.data.getString(P.KEY_MESSAGE)?.let { document?.relayKey(it, msg.arg1) }
@@ -164,10 +164,10 @@ class OfficeService : Service() {
         }
     }
 
-    private fun exportPdf(requestId: Int, target: File) {
+    private fun export(requestId: Int, target: File) {
         val doc = document ?: return
         scope.launch {
-            val error = runCatching { doc.exportPdf(target) }.onFailure { Log.w(TAG, "export", it) }.exceptionOrNull()
+            val error = runCatching { doc.export(target) }.onFailure { Log.w(TAG, "export", it) }.exceptionOrNull()
             send(P.EXPORTED, arg1 = requestId, data = error?.let { messageBundle(it.message ?: it.javaClass.simpleName) })
         }
     }

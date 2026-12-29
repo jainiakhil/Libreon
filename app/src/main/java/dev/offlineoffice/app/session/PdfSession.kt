@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.offlineoffice.app.R
+import dev.offlineoffice.app.extract.PdfPictures
 import dev.offlineoffice.app.doc.DocumentKind
 import dev.offlineoffice.app.text.WordCounter
 import dev.offlineoffice.pdf.AnnotType
@@ -214,6 +215,15 @@ class PdfSession(override val tabId: String, private val context: Context) : Doc
             Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
                 .also { doc.render(index, it, -left, -top, pageWidthPx, pageHeightPx) }
         }
+
+    /** Adds the pictures of every page to [pictures], leaving the viewer room to draw in between. */
+    suspend fun collectPictures(pictures: PdfPictures, onPage: (page: Int, count: Int) -> Unit) {
+        for (index in pageSizes.indices) {
+            if (pictures.full) return
+            onPage(index, pageSizes.size)
+            withContext(thread) { pictures.addPage(checkNotNull(document) { "session closed" }, index) }
+        }
+    }
 
     // --- search ---
 

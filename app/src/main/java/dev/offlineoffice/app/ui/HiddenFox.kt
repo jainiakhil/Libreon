@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -71,7 +72,7 @@ fun FlyingFox(onDone: () -> Unit) {
             val y = heightPx * 0.35f - sin(p * Math.PI.toFloat() * 3) * foxPx * 0.25f - p * foxPx * 0.6f
             Image(
                 painterResource(R.drawable.fox_flying),
-                contentDescription = "The Libreon fox flying past",
+                contentDescription = stringResource(R.string.ui_extra_picture),
                 modifier = Modifier
                     .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
                     .size(fox)
@@ -84,7 +85,7 @@ fun FlyingFox(onDone: () -> Unit) {
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
             ) {
                 Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                    Text("You found the fox! Thanks for using Libreon.", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.ui_extra_message), style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
