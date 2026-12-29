@@ -100,5 +100,8 @@ cat > "$OUT/assets/dist/branding.css" <<'CSS'
 }
 CSS
 
+# Smoother scrolling and zooming (issue #38).
+python3 "$REPO/native/lok/patch-front-end.py" "$OUT/assets/dist"
+
 echo "packaged $AAR"
 du -sh "$OUT/jniLibs/$ABI" "$OUT/assets"
