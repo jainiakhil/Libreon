@@ -98,6 +98,17 @@ cat > "$OUT/assets/dist/branding.css" <<'CSS'
 #slide-sorter.portrait .slide-section-name {
   height: auto !important; max-width: 72px; overflow: hidden; text-overflow: ellipsis; font-size: 12px;
 }
+/* On a phone held sideways the bars leave little of the page: make them slimmer (issue #39). A
+   phone held upright with the keyboard up is just as short, but narrower than this. */
+@media (min-width: 480px) and (max-height: 480px) {
+  #toolbar-row, #toolbar-logo, #toolbar-mobile-back, #libreon-zoom { height: 30px !important; }
+  #toolbar-mobile-back { background-size: 22px !important; }
+  #toolbar-hamburger { height: 28px !important; }
+  #libreon-zoom .libreon-zoom-btn, #libreon-zoom .libreon-zoom-level, #libreon-notes { height: 28px !important; }
+  #libreon-zoom .libreon-zoom-btn, #libreon-notes { padding: 3px 7px !important; }
+  #libreon-zoom .libreon-zoom-btn img, #libreon-notes img { width: 22px; height: 22px; }
+  #spreadsheet-toolbar { height: 30px !important; }
+}
 CSS
 
 # Smoother scrolling and zooming (issue #38).

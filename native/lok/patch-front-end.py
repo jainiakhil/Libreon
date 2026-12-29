@@ -13,9 +13,18 @@ if that code is not there exactly once: after an engine update, look each one up
     where a page opened from a file cannot start a worker from another file; ours start from a
     script the page already holds (libreon-worker.js).
  3. The view keeps moving while new tiles are unpacked. Upstream stops drawing until every
-    visible tile is ready, which looks like a freeze in the middle of a scroll.
+    visible tile is ready, which looks like a freeze in the middle of a scroll. If it is already
+    waiting when the view starts to move, it goes on without them.
  4. A flick goes on at the speed of the finger, whatever the length of the drag and the frame
     rate. Upstream only accepts touches under 0.2 s and takes one fixed step per drawn frame.
+ 5. A swipe can start near the right or bottom edge. Upstream keeps such a touch from the page
+    even where no scroll bar can be grabbed: the page then took the rest of the swipe for a
+    selection being dragged, and could go on scrolling by itself.
+ 6. The view stays where the user scrolled it when the app's bars come back. Upstream takes a
+    shorter page for the keyboard opening, and jumps to the text cursor. (libreonScrolledAt is
+    set by OfficeDocument.SCROLLS_JS.)
+ 7. No idle work. Upstream's "Last saved" text sets itself a timer without a time while it has
+    nothing to show, which is always in this app: it ran hundreds of times a second.
 """
 import json
 import pathlib
@@ -76,7 +85,8 @@ page = replace(page, "content=\"default-src 'none'; ", "content=\"default-src 'n
 page = replace(page, '<script src="bundle.js" defer></script>', '<script src="libreon-worker.js" defer></script>\n  <script src="bundle.js" defer></script>', "page script")
 
 # 3. No freeze while the view moves.
-bundle = replace(bundle, "onViewMoved(){x.resetPreFetching(!0)", "onViewMoved(){r.libreonMovedAt=performance.now(),x.resetPreFetching(!0)", "view moved")
+bundle = replace(bundle, "onViewMoved(){x.resetPreFetching(!0)", "onViewMoved(){r.libreonMovedAt=performance.now(),"
+                 "x.pausedForCoherency&&(x.pausedForCoherency=!1,app.sectionContainer.resumeDrawing()),x.resetPreFetching(!0)", "view moved")
 bundle = replace(bundle, "e.distanceFromView===0&&!this.pausedForCoherency&&(app.sectionContainer.pauseDrawing()",
                  "e.distanceFromView===0&&!this.pausedForCoherency&&!(performance.now()-r.libreonMovedAt<500)&&(app.sectionContainer.pauseDrawing()", "drawing pause")
 
@@ -101,6 +111,18 @@ bundle = replace(bundle, "const a=Date.now()-this.swipeTimeStamp,n=[this.amplitu
                  "(n[0]||n[1])&&(this.scrollViewBy(n[0],n[1])||this.cancelSwipe())", "flick steps")
 bundle = replace(bundle, "this.amplitude=[this.swipeVelocity[0]*.1,this.swipeVelocity[1]*.1],this.swipeTimeStamp=Date.now()",
                  "this.amplitude=[this.swipeVelocity[0],this.swipeVelocity[1]],this.libreonDone=[0,0],this.swipeTimeStamp=performance.now()", "flick start")
+
+# 5. Swipes from the edges. A grabbed scroll bar keeps the touch to itself further on.
+bundle = replace(bundle, "!l&&d&&this.stopPropagating()", '!l&&d&&s?.type!=="touchstart"&&this.stopPropagating()', "edge touch")
+
+# 6. No jump to the text cursor as the bars come back.
+bundle = replace(bundle, "this._mobileChecksAfterResizeEvent(a),this._fitWidthZoom(),this._nonDesktopChecksAfterResizeEvent(a)",
+                 "(k=>{this._mobileChecksAfterResizeEvent(k),this._fitWidthZoom(),this._nonDesktopChecksAfterResizeEvent(k)})"
+                 "(a||performance.now()-r.libreonScrolledAt<1500)", "size checks")
+
+# 7. The "Last saved" timer: the block before already sets it whenever there is a text.
+bundle = replace(bundle, "this.setLastModDateValue(a),this._modTimeout=setTimeout(r.L.bind(this.updateModificationIndicator,this,-1),e)}",
+                 "this.setLastModDateValue(a)}", "last saved timer")
 
 write("bundle.js", bundle)
 write("cool.html", page)

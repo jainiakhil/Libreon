@@ -12,10 +12,15 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 
 /**
  * Hides the bars while reading on and brings them back on scrolling up (issue #37). Only watches:
- * the document scrolls exactly as it would otherwise. [distance] is how far a scroll goes, in
+ * the document scrolls exactly as it would otherwise. An Office page, which scrolls outside
+ * Compose, reports to [scrolled] instead. [distance] is how far a scroll goes, in
  * pixels, before the bars react.
  */
-class HidingBars(private val distance: Float, private val now: () -> Long = SystemClock::uptimeMillis) : NestedScrollConnection {
+class HidingBars(
+    private val distance: Float,
+    private val settleMs: Long = SETTLE_MS,
+    private val now: () -> Long = SystemClock::uptimeMillis,
+) : NestedScrollConnection {
     var hidden by mutableStateOf(false)
         private set
     private var travelled = 0f
@@ -29,14 +34,17 @@ class HidingBars(private val distance: Float, private val now: () -> Long = Syst
             show()
             return Offset.Zero
         }
+        scrolled(consumed.y)
+        return Offset.Zero
+    }
+
+    /** The page moved by [step] pixels, below 0 when reading on. */
+    fun scrolled(step: Float) {
         // The bars moving also moves the page: leave that out.
-        if (now() - changedAt < SETTLE_MS) return Offset.Zero
-        val step = consumed.y
-        if (step == 0f) return Offset.Zero
+        if (step == 0f || now() - changedAt < settleMs) return
         if (step * travelled < 0f) travelled = 0f
         travelled += step
         if (travelled < -distance) set(true) else if (travelled > distance) set(false)
-        return Offset.Zero
     }
 
     private fun set(value: Boolean) {
@@ -46,8 +54,10 @@ class HidingBars(private val distance: Float, private val now: () -> Long = Syst
         changedAt = now()
     }
 
-    private companion object {
-        const val SETTLE_MS = 300L
+    companion object {
+        private const val SETTLE_MS = 300L
+        /** An Office page hears of the bars later: it is drawn by another process. */
+        const val OFFICE_SETTLE_MS = 600L
     }
 }
 

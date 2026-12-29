@@ -65,6 +65,10 @@ internal object OfficeProtocol {
     const val IME_HIDE = 117
     /** Keyboard relay: the user touched the page, so the text cursor may have moved. */
     const val IME_RESET = 118
+    /** The user scrolled the page; arg1: see [OfficeDocument.scrolls]. */
+    const val SCROLLED = 119
+    /** arg1: 1 while the page is in edit mode, 0 in reading mode. */
+    const val EDITING = 120
 
     const val FIND_BACKWARD = 1
     const val FIND_ALL = 2

@@ -76,6 +76,14 @@ class OfficeClient(context: Context) {
     private val _tapSelections = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val tapSelections: SharedFlow<Unit> = _tapSelections.asSharedFlow()
 
+    /** The user's own scrolling of the page, in dp, or [AT_TOP]; see [OfficeDocument.scrolls]. */
+    private val _scrolls = MutableSharedFlow<Int>(extraBufferCapacity = 16)
+    val scrolls: SharedFlow<Int> = _scrolls.asSharedFlow()
+
+    /** The page is in edit mode, not reading mode. */
+    private val _editing = MutableStateFlow(false)
+    val editing: StateFlow<Boolean> = _editing.asStateFlow()
+
     /** Writer's live word count line, e.g. "Selected: 3 of 1,204 words, 17 of 6,880 characters". */
     private val _wordCount = MutableStateFlow<String?>(null)
     val wordCount: StateFlow<String?> = _wordCount.asStateFlow()
@@ -295,6 +303,8 @@ class OfficeClient(context: Context) {
             P.FOUND -> _found.tryEmit(msg.arg1)
             P.OPEN_LINK -> msg.data.getString(P.KEY_MESSAGE)?.let { _linkRequests.tryEmit(it) }
             P.VIEW_TAP -> _viewTaps.tryEmit(Unit)
+            P.SCROLLED -> _scrolls.tryEmit(msg.arg1)
+            P.EDITING -> _editing.value = msg.arg1 == 1
             P.TAP_SELECTION -> _tapSelections.tryEmit(Unit)
             P.WORD_COUNT -> _wordCount.value = msg.data.getString(P.KEY_MESSAGE)
             P.PAGE -> _page.value = msg.arg1 to msg.data.getInt(P.KEY_PAGES)
@@ -322,12 +332,14 @@ class OfficeClient(context: Context) {
         runCatching { target.send(msg) }
     }
 
-    private companion object {
-        const val REFOCUS_GAP_MS = 500L
-        const val START_TIMEOUT_MS = 20_000L
-        const val SAVE_TIMEOUT_MS = 130_000L
-        const val SELECTION_TIMEOUT_MS = 15_000L
-        const val EXIT_TIMEOUT_MS = 5_000L
+    companion object {
+        /** In [scrolls]: a finger pulls down a page with nothing left above. */
+        const val AT_TOP = Int.MAX_VALUE
+        private const val REFOCUS_GAP_MS = 500L
+        private const val START_TIMEOUT_MS = 20_000L
+        private const val SAVE_TIMEOUT_MS = 130_000L
+        private const val SELECTION_TIMEOUT_MS = 15_000L
+        private const val EXIT_TIMEOUT_MS = 5_000L
     }
 }
 

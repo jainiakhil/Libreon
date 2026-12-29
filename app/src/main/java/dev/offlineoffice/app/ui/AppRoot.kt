@@ -2,12 +2,14 @@
 package dev.offlineoffice.app.ui
 
 import android.app.Activity
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -79,11 +83,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -91,6 +97,7 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -115,6 +122,7 @@ import dev.offlineoffice.app.doc.NewFile
 import dev.offlineoffice.app.extract.ExtractDialog
 import dev.offlineoffice.app.session.DocumentSession
 import dev.offlineoffice.app.session.DocumentTools
+import dev.offlineoffice.app.session.OfficeSession
 import dev.offlineoffice.app.session.PdfSession
 import dev.offlineoffice.app.session.SaveAdvice
 import dev.offlineoffice.app.tabs.SaveResult
@@ -123,9 +131,10 @@ import dev.offlineoffice.app.tabs.TabManager
 import dev.offlineoffice.app.ui.viewers.DocumentHost
 import dev.offlineoffice.app.ui.viewers.pdf.PageImagesDialog
 import dev.offlineoffice.app.ui.viewers.pdf.SaveAsNewDialog
+import dev.offlineoffice.office.OfficeClient
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AppRoot(
     tabs: TabManager,
@@ -181,14 +190,30 @@ fun AppRoot(
     BackHandler(enabled = fullScreen) { fullScreen = false }
     FullScreenEffect(fullScreen)
 
-    // Reading on in a PDF hides the bars; scrolling up brings them back. Screen readers scroll
+    // Reading on in a PDF or an Office document hides the bars; scrolling up brings them back. Screen readers scroll
     // by themselves and need the bars to stay where they are.
     val hideBars by settings.hideBars.collectAsState()
     val touchExploration = remember { context.getSystemService(AccessibilityManager::class.java) }.isTouchExplorationEnabled
     val barDistance = with(LocalDensity.current) { 48.dp.toPx() }
-    val bars = remember(active?.id, barDistance) { HidingBars(barDistance) }
-    val barsCanHide = hideBars && !touchExploration && active?.kind == DocumentKind.PDF
+    val office = active?.kind?.engine == DocumentKind.Engine.OFFICE
+    val bars = remember(active?.id, barDistance) {
+        if (office) HidingBars(barDistance, HidingBars.OFFICE_SETTLE_MS) else HidingBars(barDistance)
+    }
+    val barsCanHide = hideBars && !touchExploration && (office || active?.kind == DocumentKind.PDF)
     val barsHidden = barsCanHide && bars.hidden
+    val barsShown = remember { MutableTransitionState(true) }
+    barsShown.targetState = !fullScreen && !barsHidden
+    // An Office page scrolls in its own process and reports it from there.
+    val officePage = active?.let { (sessions[it.id] as? SessionState.Ready)?.session as? OfficeSession }?.document
+    val typing by rememberUpdatedState(WindowInsets.isImeVisible)
+    val density = LocalDensity.current
+    LaunchedEffect(officePage, bars) {
+        officePage?.scrolls?.collect { dp ->
+            // Keep the page's size while the keyboard is up.
+            if (dp == OfficeClient.AT_TOP) bars.show() else if (dp > 0 || !typing) bars.scrolled(dp * density.density)
+        }
+    }
+    LaunchedEffect(officePage, bars) { officePage?.state?.collect { if (it is OfficeClient.State.Failed) bars.show() } }
 
     fun select(id: String) {
         showHome = false
@@ -227,7 +252,7 @@ fun AppRoot(
     Scaffold(
         topBar = {
             AnimatedVisibility(
-                visible = !fullScreen && !barsHidden,
+                visibleState = barsShown,
                 enter = expandVertically(expandFrom = Alignment.Bottom),
                 exit = shrinkVertically(shrinkTowards = Alignment.Bottom),
             ) { Column {
@@ -329,7 +354,11 @@ fun AppRoot(
             if (active == null) {
                 HomeScreen(tabs = tabs, onOpen = onOpen, onNew = { showNewFile = true }, onSelectTab = ::select, onMessage = onMessage)
             } else {
-                Column(Modifier.fillMaxSize()) {
+                // Each new size makes an Office page lay itself out again, so it gets its largest
+                // size until the bars are fully back, and only slides with them.
+                val behindBars = with(density) { (padding.calculateTopPadding() - statusBar).roundToPx() }
+                val oneSize = office && !(barsShown.isIdle && barsShown.currentState)
+                Column(Modifier.fillMaxSize().extraHeight(if (oneSize) behindBars else 0)) {
                     if (active.id in restored) {
                         RestoredBanner(
                             onKeep = { tabs.dismissRestored(active.id) },
@@ -359,15 +388,24 @@ fun AppRoot(
     }
 
     if (fullScreen) {
-        // Bottom left, above a sheet's formula bar and tabs or the editing bar: the top has the
-        // hints and the page's zoom buttons, the bottom right its pencil button.
-        val density = LocalDensity.current
-        val offset = IntOffset(
-            WindowInsets.displayCutout.getLeft(density, LayoutDirection.Ltr),
-            -(WindowInsets.ime.getBottom(density) + with(density) { 68.dp.roundToPx() }),
-        )
+        // Bottom left, in the row of an Office page's pencil button; the top has the hints and
+        // the page's zoom buttons. It goes higher where the page has something in that corner: a
+        // sheet's address box and tabs, the slide strip (upright phones only), the editing bar.
+        val editing = officePage?.editing?.collectAsState()?.value == true
+        val row = when {
+            active?.kind == DocumentKind.SPREADSHEET -> 68
+            active?.kind == DocumentKind.PRESENTATION && !wide -> 62
+            else -> 8
+        } + if (editing && active?.kind != DocumentKind.SPREADSHEET) 34 else 0
+        val lift = with(density) { row.dp.roundToPx() } + WindowInsets.ime.getBottom(density)
+        // Clear of a camera hole only if it is in this corner, not somewhere along the edge.
+        val view = LocalView.current
+        val hole = view.rootWindowInsets?.displayCutout?.boundingRectLeft
+        val inTheWay = hole != null && !hole.isEmpty && hole.bottom > view.rootView.height - lift - with(density) { 72.dp.roundToPx() }
+        val offset = IntOffset(if (inTheWay) hole!!.right else 0, -lift)
         // A popup is its own window, so it stays above an Office page's surface.
         Popup(alignment = AbsoluteAlignment.BottomLeft, offset = offset) {
+            BesideCutout()
             Surface(
                 Modifier.padding(12.dp),
                 shape = CircleShape,
@@ -653,6 +691,25 @@ private fun OverflowMenu(
             )
         }
     }
+}
+
+/** Lets the popup around this use the strip beside a camera hole, which Android keeps popups out of. */
+@Composable
+private fun BesideCutout() {
+    val popup = LocalView.current.rootView
+    SideEffect {
+        val params = popup.layoutParams as? WindowManager.LayoutParams ?: return@SideEffect
+        if (params.layoutInDisplayCutoutMode == WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS) return@SideEffect
+        params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        popup.context.getSystemService(WindowManager::class.java).updateViewLayout(popup, params)
+    }
+}
+
+/** Measures the content [extra] pixels taller than there is room for; the end goes off the screen. */
+private fun Modifier.extraHeight(extra: Int) = if (extra <= 0) this else layout { measurable, constraints ->
+    val height = constraints.maxHeight
+    val placeable = measurable.measure(constraints.copy(minHeight = height + extra, maxHeight = height + extra))
+    layout(placeable.width, height) { placeable.place(0, 0) }
 }
 
 /** True while a document is shown full screen; viewers hide their own toolbars then. */

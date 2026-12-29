@@ -153,6 +153,13 @@ internal class OfficeDocument(private val context: Context, val file: File) {
     private val _tapSelections = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val tapSelections: SharedFlow<Unit> = _tapSelections.asSharedFlow()
 
+    /**
+     * The user's own scrolling, by finger or flick: how far the page moved, in dp, below 0 when
+     * reading on. [OfficeClient.AT_TOP] when a finger pulls down a page that has nothing left above.
+     */
+    private val _scrolls = MutableSharedFlow<Int>(extraBufferCapacity = 16)
+    val scrolls: SharedFlow<Int> = _scrolls.asSharedFlow()
+
     private var readOnly = false
 
     /** Starts loading. Progress and failures are reported through [state]. */
@@ -244,6 +251,7 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                 webView.evaluateJavascript(VIEW_TAPS_JS, null)
                 webView.evaluateJavascript(TAP_SELECTIONS_JS, null)
                 webView.evaluateJavascript(PAGE_JS, null)
+                webView.evaluateJavascript(SCROLLS_JS, null)
                 webView.evaluateJavascript(BUTTON_TIPS_JS, null)
                 webView.evaluateJavascript(KEEP_CONNECTION_JS, null)
                 webView.evaluateJavascript(LONG_PRESS_SELECTS_JS, null)
@@ -293,7 +301,9 @@ internal class OfficeDocument(private val context: Context, val file: File) {
     }
 
     /** The front-end is in edit mode (it says so with EDITMODE messages). */
-    @Volatile private var editing = false
+    private val _editing = MutableStateFlow(false)
+    val editingState: StateFlow<Boolean> = _editing.asStateFlow()
+    private var editing by _editing::value
 
     /**
      * In view mode the front-end selects a word on a double-tap and ignores a long-press, which
@@ -462,6 +472,10 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                 if (editing) {
                     if (keyboardRelay) _relayRequests.tryEmit(Relay.SHOW_ASKED) else webView.post { showKeyboard(userAsked = true) }
                 }
+                return false
+            }
+            SCROLL -> {
+                message.substringAfter(' ', "").trim().toIntOrNull()?.let { _scrolls.tryEmit(it) }
                 return false
             }
             TAP_SELECTION -> {
@@ -959,6 +973,69 @@ internal class OfficeDocument(private val context: Context, val file: File) {
                   }
                 } catch (e) {}
               }, 400);
+            })();
+        """.trimIndent()
+
+        /** Front-end message (made up by [SCROLLS_JS]), followed by a value of [scrolls]. */
+        const val SCROLL = "LIBREON_SCROLL"
+
+        /**
+         * Reports how far the user's finger or flick moves the page, so the app can hide its bars
+         * while reading on. The position is only read while a gesture is under way; moves by the
+         * text cursor, a search or a new window size, and pinches, are left out.
+         */
+        val SCROLLS_JS = """
+            (function () {
+              if (window.__libreonScrolls) return;
+              window.__libreonScrolls = true;
+              const down = new Set();
+              let timer = 0, last = null, sent = 0, movedAt = 0, pulledFrom = 0, finger = 0, pinched = false, scrolled = false;
+              const post = (value) => window.COOLMessageHandler.postMobileMessage('$SCROLL ' + value);
+              const top = () => {
+                try { return app.activeDocument.activeLayout.viewedRectangle.pY1 / devicePixelRatio; } catch (e) { return null; }
+              };
+              const watch = () => {
+                const y = top(), now = performance.now();
+                if (y !== null && last !== null && y !== last && !pinched) {
+                  movedAt = now;
+                  pulledFrom = finger;
+                  sent += last - y;
+                  const whole = Math.trunc(sent);
+                  if (whole) { sent -= whole; post(whole); }
+                  window.libreonScrolledAt = now; // see patch-front-end.py, 6
+                  scrolled = true;
+                } else if (down.size === 1 && !pinched && y !== null && y <= 1 && finger - pulledFrom > 24) {
+                  pulledFrom = finger;
+                  post(${OfficeClient.AT_TOP});
+                }
+                last = y;
+                if (!down.size && now - movedAt > 300) { clearInterval(timer); timer = 0; }
+              };
+              document.addEventListener('pointerdown', function (e) {
+                const t = e.target;
+                if (!t || !t.closest || !t.closest('#document-container')) return;
+                if (t.closest('#mobile-edit-button, button, [role=button], .jsdialog, .ui-dialog, input, textarea')) return;
+                if (!down.size) pinched = scrolled = false;
+                down.add(e.pointerId);
+                if (down.size > 1) pinched = true;
+                finger = pulledFrom = e.clientY;
+                movedAt = performance.now();
+                sent = 0;
+                last = top();
+                if (!timer) timer = setInterval(watch, 50);
+              }, true);
+              document.addEventListener('pointermove', function (e) {
+                if (!down.has(e.pointerId)) return;
+                finger = e.clientY;
+                if (finger < pulledFrom) pulledFrom = finger;
+              }, true);
+              const up = (e) => {
+                if (!down.delete(e.pointerId)) return;
+                movedAt = performance.now();
+                if (!scrolled) window.libreonScrolledAt = undefined; // a tap: the keyboard may open
+              };
+              document.addEventListener('pointerup', up, true);
+              document.addEventListener('pointercancel', up, true);
             })();
         """.trimIndent()
 

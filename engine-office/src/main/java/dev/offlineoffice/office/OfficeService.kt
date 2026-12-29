@@ -77,6 +77,8 @@ class OfficeService : Service() {
         scope.launch { doc.saveRequests.collect { send(P.SAVE_REQUESTED) } }
         scope.launch { doc.linkRequests.collect { send(P.OPEN_LINK, data = messageBundle(it)) } }
         scope.launch { doc.viewTaps.collect { send(P.VIEW_TAP) } }
+        scope.launch { doc.scrolls.collect { send(P.SCROLLED, arg1 = it) } }
+        scope.launch { doc.editingState.collect { send(P.EDITING, arg1 = if (it) 1 else 0) } }
         scope.launch { doc.tapSelections.collect { send(P.TAP_SELECTION) } }
         scope.launch { doc.focusRequests.collect { send(P.FOCUS) } }
         scope.launch {

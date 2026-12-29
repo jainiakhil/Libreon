@@ -36,6 +36,18 @@ class HidingBarsTest {
         assertTrue(bars.hidden)
     }
 
+    @Test fun anOfficePageHasLongerToSettle() {
+        val office = HidingBars(50f, settleMs = 600) { time }
+        office.scrolled(-60f)
+        assertTrue(office.hidden)
+        time += 500
+        office.scrolled(60f)
+        assertTrue(office.hidden)
+        time += 200
+        office.scrolled(60f)
+        assertFalse(office.hidden)
+    }
+
     @Test fun pullingDownAtTheTopAlwaysBringsThemBack() {
         scroll(-60f)
         scroll(0f, left = 5f)
