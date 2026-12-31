@@ -8,6 +8,7 @@ set -euo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 unset MSYSTEM
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ABI="${1:?usage: build-online.sh <arm64-v8a|x86_64>}"
 SRC="${CO_SRC:-$HOME/co}"
 ENGINE="$HOME/engine-$ABI${ENGINE_TAG:+-$ENGINE_TAG}"
@@ -20,6 +21,7 @@ export ANDROID_HOME=/opt/android-sdk
 if [ ! -d "$WORK" ]; then
   rsync -a --exclude .git --exclude /engine "$SRC/" "$WORK/"
 fi
+python3 "$SCRIPT_DIR/patch-engine-source.py" "$WORK"
 # The browser build reads engine sources (e.g. Accelerators.xcu for keyboard shortcuts)
 # from ./engine, so point it at this ABI's engine tree.
 ln -sfn "$ENGINE" "$WORK/engine"
