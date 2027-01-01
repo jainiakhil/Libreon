@@ -1632,6 +1632,32 @@ std::vector<FPDF_PAGEOBJECT> PagePictures(FPDF_PAGE page) {
     return out;
 }
 
+// |inner| followed by |outer|.
+FS_MATRIX Then(const FS_MATRIX& inner, const FS_MATRIX& outer) {
+    return {inner.a * outer.a + inner.b * outer.c,           inner.a * outer.b + inner.b * outer.d,
+            inner.c * outer.a + inner.d * outer.c,           inner.c * outer.b + inner.d * outer.d,
+            inner.e * outer.a + inner.f * outer.c + outer.e, inner.e * outer.b + inner.f * outer.d + outer.f};
+}
+
+// The matrix placing each picture's unit square on the page, in the order of PagePictures.
+void CollectPictureMatrices(FPDF_PAGEOBJECT object, const FS_MATRIX& outer, int depth, std::vector<FS_MATRIX>* out) {
+    const int type = FPDFPageObj_GetType(object);
+    const bool group = type == FPDF_PAGEOBJ_FORM && depth < 8;
+    if (type != FPDF_PAGEOBJ_IMAGE && !group) return;
+    FS_MATRIX own{1, 0, 0, 1, 0, 0};
+    FPDFPageObj_GetMatrix(object, &own);
+    const FS_MATRIX placed = Then(own, outer);
+    if (!group) {
+        out->push_back(placed);
+        return;
+    }
+    const int count = FPDFFormObj_CountObjects(object);
+    for (int i = 0; i < count; ++i) {
+        FPDF_PAGEOBJECT child = FPDFFormObj_GetObject(object, static_cast<unsigned long>(i));
+        if (child != nullptr) CollectPictureMatrices(child, placed, depth + 1, out);
+    }
+}
+
 // True when the picture's own JPEG file can be used as it is: nothing on top of the JPEG
 // coding, plain grey or RGB, and no transparency mask.
 bool IsPlainJpeg(FPDF_PAGEOBJECT picture, FPDF_PAGE page) {
@@ -1666,6 +1692,38 @@ Java_dev_offlineoffice_pdf_PdfiumNative_pictureSizes(JNIEnv* env, jclass, jlong 
     jintArray out = env->NewIntArray(static_cast<jsize>(sizes.size()));
     if (out != nullptr) env->SetIntArrayRegion(out, 0, static_cast<jsize>(sizes.size()), sizes.data());
     return out;
+}
+
+// The topmost picture at (x, y) display points: [which, left, top, right, bottom], or empty.
+// |minSide| pixels: smaller pictures (bullets, rules) are passed over.
+JNIEXPORT jfloatArray JNICALL
+Java_dev_offlineoffice_pdf_PdfiumNative_pictureAt(JNIEnv* env, jclass, jlong handle, jint index,
+                                                  jfloat x, jfloat y, jint minSide) {
+    std::lock_guard<std::mutex> guard(g_lock);
+    float out[5];
+    bool found = false;
+    const OwnPage own(FromHandle(handle), index);
+    if (own.page != nullptr) {
+        const std::vector<FPDF_PAGEOBJECT> pictures = PagePictures(own.page);
+        std::vector<FS_MATRIX> matrices;
+        const int count = FPDFPage_CountObjects(own.page);
+        for (int i = 0; i < count; ++i) CollectPictureMatrices(FPDFPage_GetObject(own.page, i), {1, 0, 0, 1, 0, 0}, 0, &matrices);
+        const Affine m = DisplayToUser(own.page);
+        for (size_t i = std::min(pictures.size(), matrices.size()); i-- > 0 && !found;) {
+            unsigned int width = 0;
+            unsigned int height = 0;
+            FPDFImageObj_GetImagePixelSize(pictures[i], &width, &height);
+            if (width < static_cast<unsigned int>(minSide) || height < static_cast<unsigned int>(minSide)) continue;
+            const FS_MATRIX& p = matrices[i];
+            RectToDisplay(m, p.e + std::min(p.a, 0.f) + std::min(p.c, 0.f), p.f + std::min(p.b, 0.f) + std::min(p.d, 0.f),
+                          p.e + std::max(p.a, 0.f) + std::max(p.c, 0.f), p.f + std::max(p.b, 0.f) + std::max(p.d, 0.f), out + 1);
+            out[0] = static_cast<float>(i);
+            found = x >= out[1] && x <= out[3] && y >= out[2] && y <= out[4];
+        }
+    }
+    jfloatArray result = env->NewFloatArray(found ? 5 : 0);
+    if (result != nullptr && found) env->SetFloatArrayRegion(result, 0, 5, out);
+    return result;
 }
 
 // Draws picture |which| of the page to fill |bitmap|, with its transparency.

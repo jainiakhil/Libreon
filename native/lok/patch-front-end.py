@@ -25,6 +25,12 @@ if that code is not there exactly once: after an engine update, look each one up
     set by OfficeDocument.SCROLLS_JS.)
  7. No idle work. Upstream's "Last saved" text sets itself a timer without a time while it has
     nothing to show, which is always in this app: it ran hundreds of times a second.
+ 8. Zooming slides stays on the same slide (issue #43). Slides shown one below the other kept their
+    scroll distance in pixels while everything else grew or shrank, so each zoom step landed
+    somewhere else. Now the point under the fingers, or the middle of the screen for the zoom
+    buttons, stays where it is; when the page itself refits, the top of the screen does.
+ 9. Spaces in document passwords (issue #45): the password is percent-encoded, and the engine
+    decodes it (patch-engine-source.py).
 """
 import json
 import pathlib
@@ -123,6 +129,24 @@ bundle = replace(bundle, "this._mobileChecksAfterResizeEvent(a),this._fitWidthZo
 # 7. The "Last saved" timer: the block before already sets it whenever there is a text.
 bundle = replace(bundle, "this.setLastModDateValue(a),this._modTimeout=setTimeout(r.L.bind(this.updateModificationIndicator,this,-1),e)}",
                  "this.setLastModDateValue(a)}", "last saved timer")
+
+# 8. Zoom keeps its place in stacked slides.
+bundle = replace(bundle, "reset,this),super.dispose()}getPartCount(){",
+                 "reset,this),super.dispose()}applyZoom(e,t,a){"
+                 "const n=this.scrollProperties,s=this.frameSize,o=this._documentAnchorPosition,"
+                 "l=a?[a.pX-o[0],a.pY-o[1]]:[s.pX/2,t?s.pY/2:0],d=n.viewX+l[0],c=n.viewY+l[1];"
+                 "let u=0;this.viewRectangles.forEach((b,y)=>{c>=b.pY1&&(u=y)});"
+                 "const m=this.viewRectangles[u],g=m&&[(d-m.pX1)/m.pWidth,Math.min(1,(c-m.pY1)/m.pHeight)];"
+                 "super.applyZoom(e,t,a);const h=this.viewRectangles[u];if(!g||!h)return;"
+                 "const f=(b,y)=>Math.round(Math.max(0,Math.min(b,y)));"
+                 "this.scrollTo(f(h.pX1+g[0]*h.pWidth-l[0],this._viewSize.pX-s.pX),"
+                 "f(h.pY1+g[1]*h.pHeight-l[1],this._viewSize.pY-s.pY)),"
+                 "app.map._docLayer._preview&&app.map._docLayer._checkSelectedPart()}getPartCount(){",
+                 "zoom of stacked slides")
+
+# 9. Passwords with spaces.
+bundle = replace(bundle, '" password="+this._map._docPassword)', '" password="+encodeURIComponent(this._map._docPassword))', "load password")
+bundle = replace(bundle, '"loadwithpassword password="+n)', '"loadwithpassword password="+encodeURIComponent(n))', "typed password")
 
 write("bundle.js", bundle)
 write("cool.html", page)

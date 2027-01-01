@@ -126,6 +126,9 @@ internal object PdfiumNative {
     /** [width, height] in pixels for each picture on the page. */
     @JvmStatic external fun pictureSizes(handle: Long, index: Int): IntArray
 
+    /** The topmost picture at (x, y), at least [minSide] pixels each way: [which, l, t, r, b], or empty. */
+    @JvmStatic external fun pictureAt(handle: Long, index: Int, x: Float, y: Float, minSide: Int): FloatArray
+
     /** Draws picture [which] of the page to fill [bitmap] (ARGB_8888), with its transparency. */
     @JvmStatic external fun drawPicture(handle: Long, index: Int, which: Int, bitmap: Bitmap): Boolean
 

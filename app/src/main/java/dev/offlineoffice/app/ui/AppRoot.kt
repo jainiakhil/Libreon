@@ -417,7 +417,7 @@ fun AppRoot(
         }
     }
     extractFrom?.let { (tab, session) ->
-        ExtractDialog(session, tab.displayName, tabs, onDismiss = { extractFrom = null })
+        ExtractDialog(session, tab.displayName, tabs, page = (session as? PdfSession)?.let { it.pageInView.coerceIn(it.pageSizes.indices) }, onDismiss = { extractFrom = null })
     }
     pageImagesFor?.let { pdf ->
         PageImagesDialog(pdf, pdf.documentName, selection = null, onDismiss = { pageImagesFor = null })

@@ -213,7 +213,6 @@ class PdfDocument private constructor(private var handle: Long) : Closeable {
     fun insertPath(index: Int, points: FloatArray, strokeWidth: Float, argb: Int): Boolean =
         PdfiumNative.insertPath(checkOpen(), index, points, strokeWidth, argb)
 
-    /** Writes a copy to [target]. Incremental saves keep the original bytes as a prefix. */
     /** Pixel sizes (width to height) of the pictures on page [index], in drawing order. */
     fun pictureSizes(index: Int): List<Pair<Int, Int>> =
         PdfiumNative.pictureSizes(checkOpen(), index).toList().chunked(2) { (w, h) -> w to h }
@@ -224,6 +223,11 @@ class PdfDocument private constructor(private var handle: Long) : Closeable {
     /** Picture [which] on page [index], stretched to fill [bitmap]. */
     fun drawPicture(index: Int, which: Int, bitmap: Bitmap): Boolean = PdfiumNative.drawPicture(checkOpen(), index, which, bitmap)
 
+    /** The topmost picture at (x, y) display points on page [index], and where it is; null if none. */
+    fun pictureAt(index: Int, x: Float, y: Float, minSide: Int): Pair<Int, PageRect>? =
+        PdfiumNative.pictureAt(checkOpen(), index, x, y, minSide).takeIf { it.size == 5 }?.let { it[0].toInt() to it.toRects(1).first() }
+
+    /** Writes a copy to [target]. Incremental saves keep the original bytes as a prefix. */
     fun saveTo(target: File, incremental: Boolean) {
         val mode = ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE
         ParcelFileDescriptor.open(target, mode).use { pfd ->

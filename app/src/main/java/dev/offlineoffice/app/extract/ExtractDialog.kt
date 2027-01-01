@@ -62,10 +62,11 @@ import kotlinx.coroutines.withContext
 
 /**
  * Shows the pictures and tables found in a document (issue #37) to pick from. Pictures go to the
- * gallery and tables, as CSV files, to Downloads; or both go to another app with Share.
+ * gallery and tables, as CSV files, to Downloads; or both go to another app with Share. For a PDF
+ * it looks at [page] first, as a long document can hold thousands, and at the rest when asked.
  */
 @Composable
-fun ExtractDialog(session: DocumentSession, documentName: String, tabs: TabManager, onDismiss: () -> Unit) {
+fun ExtractDialog(session: DocumentSession, documentName: String, tabs: TabManager, page: Int? = null, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var found by remember { mutableStateOf<Extracted?>(null) }
@@ -73,9 +74,14 @@ fun ExtractDialog(session: DocumentSession, documentName: String, tabs: TabManag
     var picked by remember { mutableStateOf(emptySet<File>()) }
     var saving by remember { mutableStateOf(false) }
 
-    LaunchedEffect(session) {
+    val pages = (session as? PdfSession)?.pageSizes?.size ?: 0
+    var onlyPage by remember { mutableStateOf(page.takeIf { pages > 1 }) }
+
+    LaunchedEffect(session, onlyPage) {
+        progress = null
+        found = null
         try {
-            val result = Extractor(context.applicationContext, tabs).run(session) { page, count -> progress = page to count }
+            val result = Extractor(context.applicationContext, tabs).run(session, onlyPage) { at, count -> if (onlyPage == null) progress = at to count }
             picked = (result.pictures + result.tables.map { it.file }).toSet()
             found = result
         } catch (e: CancellationException) {
@@ -119,6 +125,7 @@ fun ExtractDialog(session: DocumentSession, documentName: String, tabs: TabManag
         onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(if (session is PdfSession) R.string.extract_title_pictures else R.string.extract_title)) },
         text = {
+            val here = onlyPage
             when {
                 result == null || saving -> Column {
                     val at = progress
@@ -129,6 +136,11 @@ fun ExtractDialog(session: DocumentSession, documentName: String, tabs: TabManag
                         Text(stringResource(if (saving) R.string.extract_saving else R.string.extract_looking))
                         LinearProgressIndicator(Modifier.padding(top = 12.dp))
                     }
+                }
+                here != null -> Column {
+                    Text(stringResource(if (nothing) R.string.extract_nothing_page else R.string.extract_on_page, here + 1))
+                    TextButton(onClick = { onlyPage = null }) { Text(pluralStringResource(R.plurals.extract_all_pages, pages, pages)) }
+                    if (!nothing) Found(result, picked) { picked = it }
                 }
                 nothing -> Text(stringResource(if (session is PdfSession) R.string.extract_nothing_pdf else R.string.extract_nothing))
                 else -> Found(result, picked) { picked = it }
@@ -231,13 +243,13 @@ private fun thumbnail(file: File): Bitmap? {
     return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
 }
 
-private fun mimeType(file: File) = when (val type = file.extension) {
+internal fun mimeType(file: File) = when (val type = file.extension) {
     "jpg" -> "image/jpeg"
     else -> "image/$type"
 }
 
 /** "Report picture 3.png", "Report table 1.csv", or "Budget - Sheet1.csv" for a sheet. */
-private fun pictureName(context: Context, base: String, file: File) =
+internal fun pictureName(context: Context, base: String, file: File) =
     context.getString(R.string.extract_file_picture, base, file.nameWithoutExtension) + "." + file.extension
 
 private fun tableName(context: Context, base: String, table: ExtractedTable) =

@@ -27,7 +27,8 @@ class Extractor(private val context: Context, private val tabs: TabManager) {
     /** Files other apps may be given live under the cache's share/ folder; each run starts it anew. */
     private val dir = File(context.cacheDir, "share/extract")
 
-    suspend fun run(session: DocumentSession, onPage: (page: Int, count: Int) -> Unit): Extracted {
+    /** [page]: only look at this page of a PDF. */
+    suspend fun run(session: DocumentSession, page: Int?, onPage: (page: Int, count: Int) -> Unit): Extracted {
         val pictureDir = File(dir, "pictures")
         val tableDir = File(dir, "tables")
         val work = File(context.cacheDir, "extract")
@@ -40,7 +41,7 @@ class Extractor(private val context: Context, private val tabs: TabManager) {
                 is PdfSession -> {
                     session.finishEdits()
                     val pictures = PdfPictures(pictureDir, MAX_PICTURES)
-                    session.collectPictures(pictures, onPage)
+                    session.collectPictures(pictures, page?.let { it..it } ?: session.pageSizes.indices, onPage)
                     Extracted(pictures.files, emptyList(), pictures.full)
                 }
                 is OfficeSession -> fromOffice(session, work, pictureDir, tableDir, onPage)

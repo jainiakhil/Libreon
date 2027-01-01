@@ -98,7 +98,7 @@
     <string name="pdf_error_set_field">Could not set %1$s</string>
     <string name="pdf_error_commit_mark">Could not add that to the page</string>
     <string name="pdf_error_undo">Could not undo</string>
-    <string name="pdf_error_no_selectable_text">No selectable text here</string>
+    <string name="pdf_error_no_selectable_text">No text or picture to select here</string>
     <string name="pdf_error_mark_text">Could not mark that text</string>
     <string name="pdf_error_remove_annotation">Could not remove that</string>
     <string name="pdf_error_add_shape">Could not add the shape</string>

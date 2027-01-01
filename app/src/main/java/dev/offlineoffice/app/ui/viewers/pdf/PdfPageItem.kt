@@ -121,6 +121,7 @@ fun PdfPageItem(state: PdfViewerState, index: Int) {
     val matches = state.searchMatches.filter { it.page == index }
     val current = state.searchMatches.getOrNull(state.searchIndex)
     val selection = state.selection?.takeIf { it.page == index }
+    val selectedPicture = state.selectedPicture?.takeIf { it.page == index && it.revision == revision }
     val selectedHighlight = state.selectedHighlight?.takeIf { it.page == index }
     val ink = state.ink?.takeIf { it.page == index }
     val shape = state.shape?.takeIf { it.page == index }
@@ -181,6 +182,12 @@ fun PdfPageItem(state: PdfViewerState, index: Int) {
                 }
                 selection?.rects?.forEach { r ->
                     drawRect(selectionColor.copy(alpha = 0.3f), Offset(r.left * scale, r.top * scale), Size(r.width * scale, r.height * scale))
+                }
+                selectedPicture?.rect?.let { r ->
+                    val at = Offset(r.left * scale, r.top * scale)
+                    val size = Size(r.width * scale, r.height * scale)
+                    drawRect(selectionColor.copy(alpha = 0.15f), at, size)
+                    drawRect(selectionColor, at, size, style = Stroke(2.dp.toPx()))
                 }
                 selectedHighlight?.rects?.forEach { r ->
                     drawRect(selectionColor, Offset(r.left * scale, r.top * scale), Size(r.width * scale, r.height * scale), style = Stroke(2.dp.toPx()))

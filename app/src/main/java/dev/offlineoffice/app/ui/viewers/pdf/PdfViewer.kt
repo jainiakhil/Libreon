@@ -94,6 +94,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.offlineoffice.app.R
+import dev.offlineoffice.app.extract.PictureBar
 import dev.offlineoffice.app.session.PdfSession
 import dev.offlineoffice.app.text.WordCounter
 import dev.offlineoffice.app.ui.LocalBarsHidden
@@ -111,6 +112,7 @@ import kotlinx.coroutines.flow.combine
 @Composable
 fun PdfViewer(session: PdfSession) {
     val locked by session.locked.collectAsState()
+    val revision by session.revision.collectAsState()
     if (locked) {
         PasswordPrompt(session)
         return
@@ -140,6 +142,7 @@ fun PdfViewer(session: PdfSession) {
             .collect { (page, offset) ->
                 session.currentPage = page
                 session.currentOffset = offset
+                session.pageInView = state.visiblePage()
             }
     }
     LaunchedEffect(session) { session.findRequests.collect { state.searchOpen = true } }
@@ -225,6 +228,9 @@ fun PdfViewer(session: PdfSession) {
                     Notice(stringResource(Eyedropper.HINT), action = stringResource(R.string.pdf_cancel)) { state.eyedropper = null }
                 }
                 EyedropperLoupe(dropper)
+            }
+            state.selectedPicture?.takeIf { it.revision == revision }?.let { picture ->
+                Box(Modifier.align(Alignment.TopCenter).padding(8.dp)) { PictureBar(session, picture, state::clearSelection) }
             }
             state.selection?.let { selection ->
                 Box(Modifier.align(Alignment.TopCenter).padding(8.dp)) { SelectionBar(state, selection) }

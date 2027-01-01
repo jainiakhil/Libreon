@@ -67,6 +67,9 @@ class FieldEdit(val field: FormField) {
     var committed = false
 }
 
+/** A picture held on [page]: number [which] there, covering [rect], as the page was at [revision]. */
+data class PdfPicture(val page: Int, val which: Int, val rect: PageRect, val revision: Int)
+
 /** Text selected on one page: characters [start, end), their rectangles and the text itself. */
 data class PdfTextSelection(val page: Int, val start: Int, val end: Int, val rects: List<PageRect>, val text: String)
 
@@ -118,6 +121,9 @@ class PdfViewerState(
 
     // text selection and highlights
     var selection by mutableStateOf<PdfTextSelection?>(null)
+        private set
+    /** The picture that was held, to save or share. */
+    var selectedPicture by mutableStateOf<PdfPicture?>(null)
         private set
     var selectedHighlight by mutableStateOf<Highlight?>(null)
     private var anchor: IntRange? = null
@@ -227,7 +233,7 @@ class PdfViewerState(
         if (drawTool != null || eyedropper != null) return
         commitEdit()
         choosing = null
-        if (selection != null || selectedHighlight != null) {
+        if (selection != null || selectedPicture != null || selectedHighlight != null) {
             clearSelection()
             selectAnnotation(null)
             return
@@ -421,7 +427,7 @@ class PdfViewerState(
 
     // --- text selection and highlights ---
 
-    /** Starts a selection at the word under (x, y) on [page] (a long press). */
+    /** Selects the word under (x, y) on [page] (a long press), or else the picture there. */
     fun startSelection(page: Int, x: Float, y: Float) {
         if (drawTool != null || eyedropper != null) return
         commitEdit()
@@ -430,9 +436,12 @@ class PdfViewerState(
         selectJob = scope.launch {
             val at = session.charIndexAt(page, x, y, SELECT_TOLERANCE_PT)
             if (at < 0) {
-                onMessage(context.getString(R.string.pdf_error_no_selectable_text))
+                clearPicked()
+                selectedPicture = session.pictureAt(page, x, y)
+                if (selectedPicture == null) onMessage(context.getString(R.string.pdf_error_no_selectable_text))
                 return@launch
             }
+            selectedPicture = null
             val word = PdfText.wordAround(session.pageText(page), at)
             anchor = word
             select(page, word.first, word.last + 1)
@@ -462,8 +471,13 @@ class PdfViewerState(
 
     fun clearSelection() {
         selectJob?.cancel()
+        clearPicked()
+    }
+
+    private fun clearPicked() {
         anchor = null
         selection = null
+        selectedPicture = null
         session.selectedText = null
     }
 

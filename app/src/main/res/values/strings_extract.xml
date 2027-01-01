@@ -11,6 +11,18 @@
     <string name="extract_saving">Saving…</string>
     <string name="extract_nothing">No pictures or tables were found in this document.</string>
     <string name="extract_nothing_pdf">No pictures were found in this PDF. Drawings and text cannot be saved this way; \"Save pages as images\" saves whole pages.</string>
+    <!-- %1$d: page number -->
+    <string name="extract_on_page">Pictures on page %1$d.</string>
+    <!-- %1$d: page number -->
+    <string name="extract_nothing_page">No pictures were found on page %1$d.</string>
+    <!-- Button. %1$d: number of pages in the document -->
+    <plurals name="extract_all_pages">
+        <item quantity="one">Look through %1$d page</item>
+        <item quantity="other">Look through all %1$d pages</item>
+    </plurals>
+    <!-- Title of the bar shown when one picture of a PDF is held -->
+    <string name="extract_held">Picture</string>
+    <string name="extract_held_failed">Could not save this picture</string>
     <string name="extract_all">Select all</string>
     <!-- %1$d: number of pictures shown -->
     <string name="extract_limited">Only the first %1$d pictures are shown.</string>

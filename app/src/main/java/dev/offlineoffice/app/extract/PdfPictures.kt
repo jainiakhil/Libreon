@@ -22,23 +22,8 @@ class PdfPictures(private val dir: File, private val limit: Int) {
         document.pictureSizes(page).forEachIndexed { which, (width, height) ->
             if (full) return
             if (width < MIN_SIDE || height < MIN_SIDE) return@forEachIndexed
-            // Photos keep their original JPEG file; everything else becomes a PNG.
-            val jpeg = document.pictureJpeg(page, which)
-            val target = File(dir, "${_files.size + 1}.${if (jpeg != null) "jpg" else "png"}")
-            if (jpeg != null) target.writeBytes(jpeg) else if (!drawPng(document, page, which, width, height, target)) return@forEachIndexed
+            val target = write(document, page, which, width, height, dir, "${_files.size + 1}") ?: return@forEachIndexed
             if (seen.add(fingerprint(target))) _files += target else target.delete()
-        }
-    }
-
-    private fun drawPng(document: PdfDocument, page: Int, which: Int, width: Int, height: Int, target: File): Boolean {
-        // Very large scans are scaled down so they fit in memory.
-        val scale = sqrt(MAX_PIXELS / (width.toDouble() * height)).coerceAtMost(1.0)
-        val bitmap = Bitmap.createBitmap((width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        try {
-            if (!document.drawPicture(page, which, bitmap)) return false
-            return target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        } finally {
-            bitmap.recycle()
         }
     }
 
@@ -55,8 +40,32 @@ class PdfPictures(private val dir: File, private val limit: Int) {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private companion object {
+    companion object {
+        /** Smaller pictures are bullets and rules. */
         const val MIN_SIDE = 24
-        const val MAX_PIXELS = 36_000_000.0
+        private const val MAX_PIXELS = 36_000_000.0
+
+        /**
+         * Writes picture [which] of [page] into [dir] as [name].jpg or .png; null when it cannot be
+         * drawn. Photos keep their original JPEG file; everything else becomes a PNG.
+         */
+        fun write(document: PdfDocument, page: Int, which: Int, width: Int, height: Int, dir: File, name: String): File? {
+            val jpeg = document.pictureJpeg(page, which)
+            val target = File(dir, "$name.${if (jpeg != null) "jpg" else "png"}")
+            if (jpeg != null) target.writeBytes(jpeg) else if (!drawPng(document, page, which, width, height, target)) return null
+            return target
+        }
+
+        private fun drawPng(document: PdfDocument, page: Int, which: Int, width: Int, height: Int, target: File): Boolean {
+            // Very large scans are scaled down so they fit in memory.
+            val scale = sqrt(MAX_PIXELS / (width.toDouble() * height)).coerceAtMost(1.0)
+            val bitmap = Bitmap.createBitmap((width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            try {
+                if (!document.drawPicture(page, which, bitmap)) return false
+                return target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            } finally {
+                bitmap.recycle()
+            }
+        }
     }
 }

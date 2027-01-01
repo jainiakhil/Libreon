@@ -13,6 +13,7 @@ import dev.offlineoffice.app.R
 import dev.offlineoffice.app.extract.PdfPictures
 import dev.offlineoffice.app.doc.DocumentKind
 import dev.offlineoffice.app.text.WordCounter
+import dev.offlineoffice.app.ui.viewers.pdf.PdfPicture
 import dev.offlineoffice.pdf.AnnotType
 import dev.offlineoffice.pdf.FormField
 import dev.offlineoffice.pdf.FormType
@@ -121,6 +122,8 @@ class PdfSession(override val tabId: String, private val context: Context) : Doc
 
     /** Updated by the viewer as the user scrolls and zooms. */
     var currentPage = 0
+    /** The page in the middle of the screen; [currentPage] is the topmost one showing. */
+    var pageInView = 0
     var currentOffset = 0
     var currentZoom = 1f
 
@@ -179,6 +182,7 @@ class PdfSession(override val tabId: String, private val context: Context) : Doc
         formType = doc.formType
         initialPage = initialPage.coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0))
         currentPage = initialPage
+        pageInView = initialPage
         currentOffset = initialOffset
         currentZoom = initialZoom
     }
@@ -216,9 +220,22 @@ class PdfSession(override val tabId: String, private val context: Context) : Doc
                 .also { doc.render(index, it, -left, -top, pageWidthPx, pageHeightPx) }
         }
 
-    /** Adds the pictures of every page to [pictures], leaving the viewer room to draw in between. */
-    suspend fun collectPictures(pictures: PdfPictures, onPage: (page: Int, count: Int) -> Unit) {
-        for (index in pageSizes.indices) {
+    /** The picture at (x, y) display points on page [index], if any. */
+    suspend fun pictureAt(index: Int, x: Float, y: Float): PdfPicture? = withContext(thread) {
+        document?.pictureAt(index, x, y, PdfPictures.MIN_SIDE)?.let { (which, rect) -> PdfPicture(index, which, rect, _revision.value) }
+    }
+
+    /** Writes [picture] into [dir] as a file named [name]; null if the page has changed since. */
+    suspend fun writePicture(picture: PdfPicture, dir: File, name: String): File? = withContext(thread) {
+        val doc = document?.takeIf { picture.revision == _revision.value } ?: return@withContext null
+        val (width, height) = doc.pictureSizes(picture.page).getOrNull(picture.which) ?: return@withContext null
+        dir.mkdirs()
+        PdfPictures.write(doc, picture.page, picture.which, width, height, dir, name)
+    }
+
+    /** Adds the pictures of [pages] to [pictures], leaving the viewer room to draw in between. */
+    suspend fun collectPictures(pictures: PdfPictures, pages: IntRange, onPage: (page: Int, count: Int) -> Unit) {
+        for (index in pages) {
             if (pictures.full) return
             onPage(index, pageSizes.size)
             withContext(thread) { pictures.addPage(checkNotNull(document) { "session closed" }, index) }
