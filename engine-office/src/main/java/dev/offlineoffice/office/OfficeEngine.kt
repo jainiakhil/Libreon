@@ -23,6 +23,10 @@ internal object OfficeEngine {
     private const val ASSETS_STAMP = "lok-assets.stamp"
     private const val CALL_TIMEOUT_MS = 60_000L
 
+    /** The names the engine gives its temporary folders and files: "lu4038mlv.tmp", "8vWwH4". */
+    private val TEMP_FOLDER = Regex("lu[0-9a-z]+\\.tmp")
+    private val TEMP_FILE = Regex("[0-9A-Za-z]{6}")
+
     private val thread = Executors.newSingleThreadExecutor { Thread(it, "office-engine") }
     private val prepareLock = Mutex()
     private var prepared = false
@@ -45,6 +49,7 @@ internal object OfficeEngine {
                 stampFile.writeText(stamp)
                 Log.i(TAG, "unpacked engine files in ${System.currentTimeMillis() - started} ms")
             }
+            clearLeftovers(app.cacheDir)
             System.loadLibrary("androidapp")
         }
         prepared = true
@@ -62,6 +67,15 @@ internal object OfficeEngine {
             stuck = true
             throw IOException(context.getString(R.string.office_error_engine_stuck), e)
         }
+    }
+
+    /**
+     * Each document has a process of its own, which ends without tidying up: what the last one
+     * left in the cache (its temporary folders, and a copy of every video played) is removed here.
+     */
+    private fun clearLeftovers(cache: File) {
+        cache.listFiles { file -> if (file.isDirectory) TEMP_FOLDER.matches(file.name) else TEMP_FILE.matches(file.name) }
+            ?.forEach { it.deleteRecursively() }
     }
 
     private fun copyAssets(assets: AssetManager, from: String, to: File) {

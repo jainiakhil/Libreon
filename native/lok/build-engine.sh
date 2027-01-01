@@ -37,8 +37,10 @@ cd "$WORK"
 # Later options override the distro config:
 #  - no PDF import / PDFium: we render PDFs with our own PDFium, and two copies would clash
 #  - en-US only for now (more UI languages later, each adds size)
-#  - size: drop features the app does not offer (Base/database, macros, Java, media,
+#  - size: drop features the app does not offer (Base/database, macros, Java,
 #    solver, barcodes, galleries/templates, bundled dictionaries). 204 MB -> 192 MB stripped.
+#    Media support stays on: without it, videos in presentations are dropped while loading,
+#    and saving then removes them from the file (issue #44).
 #  - API level 31 (our minSdk) so the linker may emit compact RELR relocations; .rela.dyn
 #    alone was 21 MB.
 #  - -Os: --with-extra-c*-flags lands early on the command line and gbuild's hard-coded
@@ -55,7 +57,6 @@ cat > autogen.input <<EOF
 --disable-database-connectivity
 --disable-scripting
 --without-java
---disable-avmedia
 --disable-coinmp
 --disable-zxing
 --without-galleries
