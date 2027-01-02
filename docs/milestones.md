@@ -228,7 +228,7 @@ The first round of feedback from the Google Play closed test.
 - **Saving a file another app opened for reading only** (issue #42). Files by Google, among others, gives Libreon no permission to write, so Save went to Save as without a word. It now says why and offers Replace original (pick the file once in the system picker, and later saves go straight to it) or Save as copy. If the picked file does not hold what was opened, Libreon asks before writing anything.
 - **All text of the app is in translatable resources** (`strings_*.xml`), so the Play version can offer other languages. The GitHub version stays in English.
 
-## Unreleased
+## 1.3.0
 
 - **Hold a picture in a PDF** to save, copy or share just that one (issue #37). A long press selects the word under the finger as before, or else the picture there, outlined, with a bar for Save, Copy and Share. Pictures inside groups and on turned pages work too.
 - **Save pictures looks at the page on the screen first** (issue #37), the one in the middle, instead of reading a whole PDF that may hold thousands. "Look through all … pages" does the rest when asked.
